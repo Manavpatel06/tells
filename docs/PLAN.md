@@ -11,11 +11,11 @@
 6. **Step 06 — Aggregate data output (done).** Build team/map/side summaries and coarse map footprints; acceptance: the full build writes map and team aggregate JSON with sample counts and no event-level data.
 
 ## Web app
-7. **Step 07 — Scouting dashboard.** Add team, map, and side selectors with the canvas map and scouting summaries; acceptance: a local build renders aggregate data without a backend.
-8. **Step 08 — Analyst details.** Show utility habits, Op spots, site splits, counts, and confidence labels; acceptance: every displayed percentage includes its numerator and denominator.
+7. **Step 07 — Scouting dashboard (done).** Add team, map, and side selectors with the canvas map and scouting summaries; acceptance: a local build renders aggregate data without a backend.
+8. **Step 08 — Analyst details (done).** Show utility habits, Op spots, site splits, counts, and confidence labels; acceptance: every displayed percentage includes its numerator and denominator.
 
 ## Scouting sheet
-9. **Step 09 — Printable one-page sheet.** Present top habits, Op players, and site splits for the selected matchup; acceptance: browser print output fits one readable page.
+9. **Step 09 — Printable one-page sheet (done).** Present top habits, Op players, and site splits for the selected matchup; acceptance: browser print output fits one readable page.
 
 ## Polish
 10. **Step 10 — Coverage, accessibility, and release checks.** Validate target event coverage, responsive layout, and data licensing; acceptance: project tests pass, no raw data is tracked, and all user-facing claims show sample sizes.
