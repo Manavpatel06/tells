@@ -1,0 +1,67 @@
+[
+  {
+    "occurredAt": "2025-02-01T00:00:00Z",
+    "events": [
+      {
+        "type": "series-started-game",
+        "target": {"type": "game", "id": "synthetic-game"}
+      },
+      {
+        "type": "game-started-round",
+        "actor": {"type": "game", "id": "synthetic-game"},
+        "target": {"state": {"sequenceNumber": 1}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-02-01T00:00:10Z",
+    "events": [{"type": "round-ended-freezetime"}]
+  },
+  {
+    "occurredAt": "2025-02-01T00:00:12Z",
+    "events": [
+      {
+        "id": "abandoned-cast",
+        "type": "player-used-ability",
+        "actor": {"id": "player-1", "state": {"teamId": "team-1", "side": "attack"}},
+        "target": {"id": "smoke"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-02-01T00:00:15Z",
+    "events": [
+      {
+        "type": "game-!started-round",
+        "actor": {"type": "game", "id": "synthetic-game"},
+        "target": {"state": {"sequenceNumber": 1}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-02-01T00:00:18Z",
+    "events": [
+      {
+        "type": "game-started-round",
+        "actor": {"type": "game", "id": "synthetic-game"},
+        "target": {"state": {"sequenceNumber": 1}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-02-01T00:00:20Z",
+    "events": [{"type": "round-ended-freezetime"}]
+  },
+  {
+    "occurredAt": "2025-02-01T00:00:22Z",
+    "events": [
+      {
+        "id": "replay-cast",
+        "type": "player-used-ability",
+        "actor": {"id": "player-1", "state": {"teamId": "team-1", "side": "attack"}},
+        "target": {"id": "smoke"}
+      },
+      {"type": "team-won-round", "actor": {"type": "team", "id": "team-1"}}
+    ]
+  }
+]

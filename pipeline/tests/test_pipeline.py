@@ -1,5 +1,6 @@
 import csv
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -7,9 +8,10 @@ import zstandard
 
 from tells import cache, config
 from tells import __main__ as cli
-from tells.io import load_games, load_rosters, load_series_index, load_teams, read_jsonl_zst
+from tells.io import load_games, load_players, load_rosters, load_series_index, load_teams, read_jsonl_zst
 from tells.supplement import CastGeo, load_casts
 from tells.timeline import AbilityCast, Kill, Plant, RoundEnd, RoundStart, timeline
+from tells.validation import round_score_mismatches
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -65,6 +67,138 @@ def test_timeline_drops_round_and_game_rollbacks() -> None:
     records = list(timeline(_fixture_envelopes()))
     assert {record.game_id for record in records} == {"game-1"}
     assert {record.round_no for record in records} == {1}
+
+
+def test_timeline_keeps_replayed_round_after_rollback() -> None:
+    envelopes = json.loads(
+        (FIXTURES / "rollback-replay.json").read_text(encoding="utf-8")
+    )
+    records = list(timeline(envelopes))
+
+    starts = [record for record in records if isinstance(record, RoundStart)]
+    casts = [record for record in records if isinstance(record, AbilityCast)]
+    ends = [record for record in records if isinstance(record, RoundEnd)]
+    assert len(starts) == len(casts) == len(ends) == 1
+    assert starts[0].barrier_drop_at == "2025-02-01T00:00:20Z"
+    assert casts[0].event_id == "replay-cast"
+    assert casts[0].t == 2
+
+
+def test_timeline_rollback_targets_an_earlier_round() -> None:
+    envelopes = [
+        {
+            "events": [
+                {"type": "series-started-game", "target": {"type": "game", "id": "game-1"}},
+                {
+                    "type": "game-started-round",
+                    "actor": {"type": "game", "id": "game-1"},
+                    "target": {"state": {"sequenceNumber": 1}},
+                },
+            ]
+        },
+        {
+            "events": [
+                {
+                    "type": "game-started-round",
+                    "actor": {"type": "game", "id": "game-1"},
+                    "target": {"state": {"sequenceNumber": 2}},
+                },
+                {
+                    "type": "game-!started-round",
+                    "actor": {"type": "game", "id": "game-1"},
+                    "target": {"state": {"sequenceNumber": 1}},
+                },
+            ]
+        },
+    ]
+    records = list(timeline(envelopes))
+    assert [record.round_no for record in records if isinstance(record, RoundStart)] == [2]
+
+
+def test_timeline_team_details_support_keyed_team_states() -> None:
+    envelopes = [
+        {
+            "events": [
+                {
+                    "type": "series-started-game",
+                    "target": {"type": "game", "id": "game-1"},
+                },
+                {
+                    "type": "game-started-round",
+                    "target": {"state": {"sequenceNumber": 1}},
+                    "seriesStateDelta": {
+                        "games": [
+                            {
+                                "id": "game-1",
+                                "teams": {
+                                    "team-a": {
+                                        "side": "attacker",
+                                        "players": {
+                                            "player-a": {"loadoutValue": 1800},
+                                            "player-b": {"loadoutValue": 2200},
+                                        },
+                                    },
+                                    "team-b": {"side": "defender", "loadoutValue": 3900},
+                                },
+                            }
+                        ]
+                    },
+                },
+            ]
+        }
+    ]
+    starts = [record for record in timeline(envelopes) if isinstance(record, RoundStart)]
+    assert starts[0].team_sides == {"team-a": "attack", "team-b": "defense"}
+    assert starts[0].team_loadout == {"team-a": 2000, "team-b": 3900}
+
+
+def test_timeline_collects_round_side_and_loadout_from_player_states() -> None:
+    envelopes = [
+        {
+            "events": [
+                {
+                    "type": "series-started-game",
+                    "target": {"type": "game", "id": "game-1"},
+                },
+                {
+                    "type": "game-started-round",
+                    "actor": {"type": "game", "id": "game-1"},
+                    "target": {"state": {"sequenceNumber": 2}},
+                },
+            ]
+        },
+        {
+            "events": [
+                {
+                    "type": "player-killed-player",
+                    "actor": {
+                        "id": "player-a",
+                        "state": {
+                            "teamId": "team-a",
+                            "side": "attacker",
+                            "loadoutValue": 1000,
+                        },
+                    },
+                    "target": {"id": "player-b", "state": {"teamId": "team-b"}},
+                },
+                {
+                    "type": "player-killed-player",
+                    "actor": {
+                        "id": "player-c",
+                        "state": {
+                            "teamId": "team-a",
+                            "side": "attacker",
+                            "loadoutValue": 3000,
+                        },
+                    },
+                    "target": {"id": "player-d", "state": {"teamId": "team-b"}},
+                },
+            ]
+        },
+    ]
+    starts = [record for record in timeline(envelopes) if isinstance(record, RoundStart)]
+    assert starts[0].team_sides == {"team-a": "attack", "team-b": "defense"}
+    assert starts[0].team_loadout == {"team-a": 2000}
 
 
 def test_ability_casts_without_a_valid_barrier_drop_are_skipped() -> None:
@@ -164,11 +298,17 @@ def test_csv_loaders_filter_games_to_valid_val_sessions(tmp_path: Path) -> None:
         ["title", "team_id"],
         [{"title": "val", "team_id": "t1"}, {"title": "lol", "team_id": "t2"}],
     )
+    _write_csv(
+        tmp_path / "meta" / "players.csv",
+        ["title", "player_id"],
+        [{"title": "val", "player_id": "p1"}, {"title": "lol", "player_id": "p2"}],
+    )
 
     assert load_series_index(tmp_path)[0]["series_id"] == "10"
     assert [row["game_id"] for row in load_games(tmp_path)] == ["good"]
     assert [row["player_id"] for row in load_rosters(tmp_path)] == ["p1"]
     assert [row["team_id"] for row in load_teams(tmp_path)] == ["t1"]
+    assert [row["player_id"] for row in load_players(tmp_path)] == ["p1"]
 
 
 def test_read_jsonl_zst_streams_json_objects(tmp_path: Path) -> None:
@@ -176,6 +316,29 @@ def test_read_jsonl_zst_streams_json_objects(tmp_path: Path) -> None:
     compressor = zstandard.ZstdCompressor()
     path.write_bytes(compressor.compress(b'{"event": 1}\n{"event": 2}\n'))
     assert list(read_jsonl_zst(path)) == [{"event": 1}, {"event": 2}]
+
+
+def test_cache_extracts_map_bounds_from_synthetic_state() -> None:
+    envelope = {
+        "events": [
+            {
+                "seriesStateDelta": {
+                    "games": [
+                        {
+                            "id": "synthetic-game",
+                            "map": {
+                                "name": "Lotus",
+                                "bounds": {"minX": -10, "minY": -20, "maxX": 30, "maxY": 40},
+                            },
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+    assert cache._game_bounds(envelope) == {
+        "synthetic-game": {"minX": -10, "minY": -20, "maxX": 30, "maxY": 40}
+    }
 
 
 def test_load_casts_joins_supplement_by_grid_event_id(tmp_path: Path) -> None:
@@ -212,6 +375,7 @@ def test_cache_build_and_skip_when_cache_is_newer(tmp_path: Path, monkeypatch: p
 
     first = cache.build_series_cache("10", data_dir, tmp_path / "cache")
     assert first["series_id"] == "10"
+    assert first["cache_version"] == cache._CACHE_VERSION
     assert (tmp_path / "cache" / "series" / "10.json").exists()
     assert len(first["round_starts"]) == 1
     assert len(first["ability_casts"]) == 1
@@ -246,3 +410,86 @@ def test_cli_prints_a_summary_for_matching_series(monkeypatch: pytest.MonkeyPatc
 
     assert cli.main(["cache", "--event", "synthetic", "--limit", "1"]) == 0
     assert capsys.readouterr().out == "10: rounds=2 casts=3 kills=1 plants=1\n"
+
+
+def test_round_score_check_counts_distinct_round_ends() -> None:
+    ends = [RoundEnd("game-1", 1, "team-a"), RoundEnd("game-1", 1, "team-a")]
+    games = [{"game_id": "game-1", "team1_score": "1", "team2_score": "0"}]
+    assert round_score_mismatches(ends, games) == []
+
+
+def test_check_cli_reports_zero_mismatches(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        cli,
+        "load_series_index",
+        lambda: [{"series_id": "10", "event": "VCT Americas - Stage 2 2025"}],
+    )
+    monkeypatch.setattr(
+        cli,
+        "load_games",
+        lambda: [
+            {
+                "series_id": "10",
+                "game_id": "game-1",
+                "team1_score": "1",
+                "team2_score": "0",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        cli,
+        "build_series_cache",
+        lambda series_id: {"round_ends": [asdict(RoundEnd("game-1", 1, "team-a"))]},
+    )
+
+    assert cli.main(["check", "--event", "VCT Americas - Stage 2 2025"]) == 0
+    assert capsys.readouterr().out == "checked 1 series and 1 games; 0 mismatches\n"
+
+
+def test_build_cli_filters_coverage_and_writes_aggregates(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        cli,
+        "load_series_index",
+        lambda: [
+            {"series_id": "10", "event": "VCT Americas - Stage 2 2025"},
+            {"series_id": "11", "event": "Other Event"},
+        ],
+    )
+    monkeypatch.setattr(
+        cli,
+        "load_games",
+        lambda: [
+            {"series_id": "10", "game_id": "game-a"},
+            {"series_id": "11", "game_id": "game-b"},
+        ],
+    )
+    monkeypatch.setattr(cli, "load_rosters", lambda: [{"game_id": "game-a"}])
+    monkeypatch.setattr(cli, "load_players", lambda: [])
+    monkeypatch.setattr(cli, "load_teams", lambda: [])
+    monkeypatch.setattr(cli, "build_series_cache", lambda series_id: {"series_id": series_id})
+    monkeypatch.setattr(cli, "load_casts", lambda series_id: {})
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(
+        cli,
+        "build_static_data",
+        lambda *args: seen.update({"arguments": args}) or [{"team": "Synthetic A"}],
+    )
+    monkeypatch.setattr(
+        cli,
+        "write_static_data",
+        lambda aggregates, output_dir, dates: seen.update(
+            {"aggregates": aggregates, "output": output_dir, "dates": dates}
+        ),
+    )
+    monkeypatch.setattr(cli, "BUILD_OUTPUT_DIR", tmp_path)
+
+    assert cli.main(["build", "--team", "Synthetic A", "--map", "Lotus"]) == 0
+    assert seen["output"] == tmp_path
+    assert seen["arguments"][4] == {"10": {"series_id": "10"}}
+    assert seen["arguments"][5] == {"10": {}}
+    assert seen["arguments"][6:] == ({"synthetic a"}, {"lotus"})
+    assert capsys.readouterr().out == "built 0 teams, 0 maps, 1 team/map files\n"

@@ -2,13 +2,13 @@
 
 ## Pipeline core
 1. **Step 01 — Pipeline foundation (done).** Configure data paths, stream indexes and feeds, extract compact timeline records, load cast supplements, and cache one series; acceptance: synthetic tests cover all record types, rollbacks, timing, loadouts, and cache reuse.
-2. **Step 02 — Feed and round validation.** Verify event ordering, valid sessions, round types, and map bounds; acceptance: hand-written fixtures establish expected values and malformed records are handled safely.
+2. **Step 02 — Feed and round validation (done).** Fix round-attempt rollback handling, compare completed timeline rounds with metadata scores, normalize side labels, and cache map bounds; acceptance: synthetic rollback, side/loadout, and map-bound fixtures pass, and the 10-series VCT Americas check reports zero mismatches.
 
 ## Aggregates
-3. **Step 03 — Utility habits.** Cluster early casts by agent, ability, cast location, and aim; acceptance: known synthetic casts form expected habits and respect minimum-count and occasional thresholds.
-4. **Step 04 — Operator profile.** Aggregate Operator kills, first kills, players, sides, and map spots; acceptance: synthetic rounds produce exact player shares and spot counts.
-5. **Step 05 — Site hits and confidence.** Summarize planted sites by round type and calculate Wilson intervals; acceptance: fixture counts and interval bounds match hand-calculated results.
-6. **Step 06 — Aggregate data output.** Build team/map/side summaries and coarse map footprints; acceptance: output contains only aggregate JSON with sample counts.
+3. **Step 03 — Utility habits (done).** Cluster early casts by agent, ability, cast location, and aim; acceptance: synthetic habits verify round thresholds, timing, players, percentages, Wilson intervals, and sample flags.
+4. **Step 04 — Operator profile (done).** Aggregate Operator kills, first kills, players, sides, and map spots; acceptance: synthetic rounds verify player shares, first kills, and the 600 cm/three-kill spot threshold.
+5. **Step 05 — Site hits and confidence (done).** Summarize planted sites by round type and calculate Wilson intervals; acceptance: synthetic plant counts, compass centroids, no-plant rounds, and interval bounds pass.
+6. **Step 06 — Aggregate data output (done).** Build team/map/side summaries and coarse map footprints; acceptance: the full build writes map and team aggregate JSON with sample counts and no event-level data.
 
 ## Web app
 7. **Step 07 — Scouting dashboard.** Add team, map, and side selectors with the canvas map and scouting summaries; acceptance: a local build renders aggregate data without a backend.

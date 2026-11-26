@@ -55,3 +55,8 @@ def load_rosters(data_dir: str | Path | None = None) -> list[dict[str, str]]:
 def load_teams(data_dir: str | Path | None = None) -> list[dict[str, str]]:
     teams = _read_csv(_data_dir(data_dir) / "meta" / "teams.csv")
     return [team for team in teams if team.get("title", "val").lower() == "val"]
+
+
+def load_players(data_dir: str | Path | None = None) -> list[dict[str, str]]:
+    players = _read_csv(_data_dir(data_dir) / "meta" / "players.csv")
+    return [player for player in players if player.get("title", "val").lower() == "val"]
