@@ -1,0 +1,196 @@
+[
+  {
+    "occurredAt": "2025-01-01T00:00:00Z",
+    "events": [
+      {
+        "id": "start-game-1",
+        "type": "series-started-game",
+        "actor": {"type": "series", "id": "series-1"},
+        "target": {"type": "game", "id": "game-1"},
+        "seriesStateDelta": {"games": [{"id": "game-1"}]}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:01Z",
+    "events": [
+      {
+        "id": "start-round-1",
+        "type": "game-started-round",
+        "actor": {"type": "game", "id": "game-1"},
+        "target": {"type": "round", "state": {"sequenceNumber": 1}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:10Z",
+    "events": [
+      {
+        "id": "barrier-1",
+        "type": "round-ended-freezetime",
+        "actor": {"type": "round", "state": {"gameId": "game-1"}},
+        "target": {"type": "freezetime"},
+        "seriesStateDelta": {
+          "games": [
+            {
+              "id": "game-1",
+              "teams": [
+                {"id": "team-a", "side": "attack", "players": [{"loadoutValue": 1000}, {"loadoutValue": 3000}]},
+                {"id": "team-b", "side": "defense", "players": [{"loadoutValue": 3900}, {"loadoutValue": 3900}]}
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:12Z",
+    "events": [
+      {
+        "id": "cast-1",
+        "type": "player-used-ability",
+        "actor": {"type": "player", "id": "player-a", "state": {"teamId": "team-a", "side": "attack"}},
+        "target": {"type": "ability", "id": "flash"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:15Z",
+    "events": [
+      {
+        "id": "kill-1",
+        "type": "player-killed-player",
+        "actor": {
+          "type": "player",
+          "id": "player-a",
+          "state": {"teamId": "team-a", "side": "attack", "game": {"position": {"x": 12, "y": 34}}},
+          "stateDelta": {"round": {"weaponKills": {"operator": 1}, "firstKill": true}}
+        },
+        "target": {"type": "player", "id": "player-b", "state": {"game": {"position": {"x": 56, "y": 78}}}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:20Z",
+    "events": [
+      {
+        "id": "plant-1",
+        "type": "player-completed-plantBomb",
+        "actor": {"type": "player", "id": "player-a", "state": {"teamId": "team-a", "game": {"position": {"x": 90, "y": 100}}}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:40Z",
+    "events": [
+      {
+        "id": "round-win-1",
+        "type": "team-won-round",
+        "actor": {"type": "team", "id": "team-a"},
+        "target": {"type": "round"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:01:00Z",
+    "events": [
+      {
+        "id": "start-round-2",
+        "type": "game-started-round",
+        "actor": {"type": "game", "id": "game-1"},
+        "target": {"type": "round", "state": {"sequenceNumber": 2}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:01:05Z",
+    "events": [
+      {
+        "id": "barrier-2",
+        "type": "round-ended-freezetime",
+        "actor": {"type": "round", "state": {"gameId": "game-1"}},
+        "target": {"type": "freezetime"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:01:06Z",
+    "events": [
+      {
+        "id": "cast-rolled-back-round",
+        "type": "player-used-ability",
+        "actor": {"type": "player", "id": "player-a", "state": {"teamId": "team-a", "side": "attack"}},
+        "target": {"type": "ability", "id": "smoke"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:01:20Z",
+    "events": [
+      {
+        "id": "rollback-round-2",
+        "type": "game-!started-round",
+        "actor": {"type": "game", "id": "game-1"},
+        "target": {"type": "round", "state": {"sequenceNumber": 2}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:02:00Z",
+    "events": [
+      {
+        "id": "start-game-2",
+        "type": "series-started-game",
+        "actor": {"type": "series", "id": "series-1"},
+        "target": {"type": "game", "id": "game-2"},
+        "seriesStateDelta": {"games": [{"id": "game-2"}]}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:02:01Z",
+    "events": [
+      {
+        "id": "start-game-2-round-1",
+        "type": "game-started-round",
+        "actor": {"type": "game", "id": "game-2"},
+        "target": {"type": "round", "state": {"sequenceNumber": 1}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:02:10Z",
+    "events": [
+      {
+        "id": "barrier-game-2",
+        "type": "round-ended-freezetime",
+        "actor": {"type": "round", "state": {"gameId": "game-2"}},
+        "target": {"type": "freezetime"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:02:12Z",
+    "events": [
+      {
+        "id": "cast-rolled-back-game",
+        "type": "player-used-ability",
+        "actor": {"type": "player", "id": "player-c", "state": {"teamId": "team-a", "side": "attack"}},
+        "target": {"type": "ability", "id": "flash"}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:03:00Z",
+    "events": [
+      {
+        "id": "rollback-game-2",
+        "type": "series-!started-game",
+        "actor": {"type": "series", "id": "series-1"},
+        "target": {"type": "game", "id": "game-2"},
+        "seriesStateDelta": {"games": [{"id": "game-2"}]}
+      }
+    ]
+  }
+]
