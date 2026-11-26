@@ -79,7 +79,7 @@ export function BoardRail({
           scopeKey={scopeKey}
         />
       )}
-      {view === 'sites' && <SitesPanel siteHits={summary.site_hits} />}
+      {view === 'sites' && <SitesPanel siteHits={summary.site_hits} side={side} />}
       {selected && view === 'utility' && (
         <HabitDetail habit={selected} side={side} onClose={() => onSelectHabit(null)} />
       )}
@@ -228,7 +228,7 @@ function OperatorPanel({
 
 const roundOrder = ['pistol', 'eco', 'half', 'full', 'unknown']
 
-function SitesPanel({ siteHits }: { siteHits: SiteRoundType[] }) {
+function SitesPanel({ siteHits, side }: { siteHits: SiteRoundType[]; side: Side }) {
   const sorted = [...siteHits].sort((left, right) => {
     const leftIndex = roundOrder.indexOf(left.round_type)
     const rightIndex = roundOrder.indexOf(right.round_type)
@@ -241,7 +241,7 @@ function SitesPanel({ siteHits }: { siteHits: SiteRoundType[] }) {
         <h2 id="sites-heading">Site hits</h2>
         <span>Attack rounds</span>
       </div>
-      {sorted.length ? sorted.map(category => (
+      {side === 'defense' ? <p className="empty-panel">Site hits are measured on attack.</p> : sorted.length ? sorted.map(category => (
         <section className="round-type" key={category.round_type}>
           <div className="round-type-heading">
             <h3>{category.round_type === 'half' ? 'Half buy' : category.round_type === 'unknown' ? 'Other' : titleCase(category.round_type)}</h3>

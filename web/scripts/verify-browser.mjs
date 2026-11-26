@@ -6,6 +6,23 @@ const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
 const pageErrors = []
 page.on('pageerror', error => pageErrors.push(error.message))
+await page.emulateMedia({ reducedMotion: 'reduce' })
+await page.addInitScript(() => {
+  const fillText = CanvasRenderingContext2D.prototype.fillText
+  window.__drawnPinRanks = new Set()
+  CanvasRenderingContext2D.prototype.fillText = function (...args) {
+    if (this.font.includes('11px') && /^\d+$/.test(String(args[0]))) {
+      window.__drawnPinRanks.add(Number(args[0]))
+    }
+    return fillText.apply(this, args)
+  }
+})
+
+async function waitForBoardDraw() {
+  await page.locator('canvas').first().evaluate(canvas => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  }))
+}
 
 try {
   await page.goto(`${origin}/`)
@@ -20,8 +37,15 @@ try {
 
   await page.goto(`${origin}/?team=cloud9&map=lotus&side=attack&view=utility`)
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
+  await waitForBoardDraw()
   assert.equal(new URL(page.url()).searchParams.get('team'), 'cloud9')
   assert.equal(await page.locator('canvas[role="img"]').count(), 1)
+  assert.ok(await page.locator('.habit-row').count() >= 10)
+  assert.equal(await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches), true)
+  assert.deepEqual(
+    await page.evaluate(() => [...window.__drawnPinRanks].sort((left, right) => left - right)),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  )
   assert.equal(await page.getByRole('button', { name: 'Cloud9' }).count(), 1)
   assert.equal(await page.locator('.picker-chevron').innerText(), '')
   await page.screenshot({ path: '../docs/screenshots/cloud9-lotus-attack-utility.png', fullPage: true })
@@ -52,13 +76,25 @@ try {
   await page.getByRole('heading', { name: 'Operator profile' }).waitFor()
   await page.getByRole('button', { name: 'All maps' }).click()
   assert.equal(await page.getByRole('button', { name: 'All maps' }).getAttribute('aria-pressed'), 'true')
+  const selectedScopeColors = await page.getByRole('button', { name: 'All maps' }).evaluate(button => ({
+    background: getComputedStyle(button).backgroundColor,
+    color: getComputedStyle(button).color,
+  }))
+  assert.deepEqual(selectedScopeColors, { background: 'rgb(30, 106, 134)', color: 'rgb(255, 255, 255)' })
   assert.ok(await page.locator('.operator-maps').count() > 0)
+  await page.getByText('No Op spots on this map', { exact: true }).waitFor()
   await page.screenshot({ path: '../docs/screenshots/cloud9-all-maps-operator.png', fullPage: true })
   await page.getByRole('button', { name: 'This map' }).click()
   assert.equal(await page.getByRole('button', { name: 'This map' }).getAttribute('aria-pressed'), 'true')
 
   await page.goto(`${origin}/?team=cloud9&map=abyss&side=attack&view=utility`)
   await page.getByText('No games on Abyss for Cloud9 in this data. Pick another map.', { exact: true }).waitFor()
+
+  await page.goto(`${origin}/?team=cloud9&map=lotus&side=attack&view=utility`)
+  await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
+  await page.goto(`${origin}/?team=cloud9&map=lotus&side=defense&view=sites`)
+  await page.getByText('Site hits are measured on attack.', { exact: true }).waitFor()
+  assert.equal(await page.locator('.site-list').count(), 0)
 
   await page.goto(`${origin}/?team=cloud9&map=lotus&side=attack&view=utility`)
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
@@ -69,10 +105,12 @@ try {
   await page.setViewportSize({ width: 1440, height: 1100 })
   await page.goto(`${origin}/sheet?team=cloud9&map=lotus`)
   await page.locator('.print-sheet').waitFor()
+  await waitForBoardDraw()
   assert.equal(await page.locator('.page-header').count(), 0)
   assert.equal(await page.locator('.map-control, .side-control').count(), 0)
   assert.equal(await page.locator('.sheet-toolbar button').count(), 2)
   await page.getByText('Site hits are measured on attack.', { exact: true }).waitFor()
+  assert.match(await page.locator('.sheet-defense .sheet-players').innerText(), /3 of 3 Op kills, 2 first kills/)
   const captionIsBelowMap = await page.locator('.sheet-attack .map-caption').evaluate(caption => {
     const map = caption.closest('.map-figure')?.querySelector('.map-frame')
     if (!map) return false

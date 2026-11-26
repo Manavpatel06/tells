@@ -400,8 +400,7 @@ function SheetSide({ data, side }: { data: MatchupData; side: Side }) {
         {summary.operator.players.slice(0, 5).map(player => (
           <li key={player.name}>
             <strong>{player.name}</strong>
-            <span>{countLabel(player.kills, 'Op kill')} out of {countLabel(summary.operator.kills, 'Op kill')}</span>
-            <span>{countLabel(player.first_kills, 'first kill')}</span>
+            <span>{player.kills} of {countLabel(summary.operator.kills, 'Op kill')}, {countLabel(player.first_kills, 'first kill')}</span>
           </li>
         ))}
       </ul> : <p>No Op kills recorded.</p>}

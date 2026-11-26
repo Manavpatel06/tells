@@ -175,7 +175,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .operator-copy .operator-share { color: #43515E; }
 .operator-scope { display: flex; width: fit-content; gap: 2px; margin-top: 10px; padding: 2px; border: 1px solid var(--rule); background: var(--board); }
 .operator-scope button { border: 0; border-radius: 1px; padding: 5px 9px; background: transparent; font-size: 13px; font-weight: 600; }
-.operator-scope button[aria-pressed='true'] { background: var(--paper); }
+.operator-scope button[aria-pressed='true'] { background: var(--side-ink); color: white; }
 .operator-maps { color: #43515E; }
 .rail-note { margin: 14px 0 0; color: #43515E; font-size: 13px; }
 .round-type { padding-top: 16px; }

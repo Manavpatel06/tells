@@ -230,7 +230,7 @@ export function BoardMap({
       <figcaption className="map-caption">
         <span>Player footprint</span>
         {view === 'utility' && <span>Top {Math.min(10, habits.length)} of {countLabel(habits.length, 'utility habit')}</span>}
-        {view === 'operator' && <span>Op kill spots</span>}
+        {view === 'operator' && <span>{operatorSpots.length ? 'Op spots are shown for this map only' : 'No Op spots on this map'}</span>}
       </figcaption>
     </figure>
   )
