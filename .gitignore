@@ -1,0 +1,24 @@
+# Hackathon data: licensed, must never be committed
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+.cache/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Web
+node_modules/
+web/dist/
+
+# Editors (keep .idea project files, drop per-user state)
+.idea/workspace.xml
+.idea/shelf/
+.idea/usage.statistics.xml
+.vscode/
