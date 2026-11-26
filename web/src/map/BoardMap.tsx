@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import type { Habit, MapData, OperatorSpot, Side, View } from '../data/types'
+import { countLabel } from '../data/format'
 import { aimStrokeGeometry, intensityDot, layoutPins, worldToCanvas } from './math'
 import type { Point } from './math'
 
@@ -135,6 +136,21 @@ export function BoardMap({
         context.fillText(site.site, point.x + 19, point.y)
       }
 
+      context.strokeStyle = '#1C2733'
+      context.fillStyle = '#1C2733'
+      context.lineWidth = 1.5
+      context.beginPath()
+      context.moveTo(20, 42)
+      context.lineTo(20, 21)
+      context.lineTo(16, 27)
+      context.moveTo(20, 21)
+      context.lineTo(24, 27)
+      context.stroke()
+      context.font = '600 12px "Archivo Variable", Archivo, sans-serif'
+      context.textAlign = 'center'
+      context.textBaseline = 'top'
+      context.fillText('N', 20, 5)
+
       if (view === 'utility') {
         const elapsed = now - start
         for (const pin of projectedPins) {
@@ -202,7 +218,7 @@ export function BoardMap({
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label={`${map.name} ${side} ${view} map`}
+          aria-label={`${map.name} ${side} ${view} map, north is up`}
           onMouseMove={event => onHoverHabit(findPin(event))}
           onMouseLeave={() => onHoverHabit(null)}
           onClick={event => {
@@ -213,8 +229,7 @@ export function BoardMap({
       </div>
       <figcaption className="map-caption">
         <span>Player footprint</span>
-        <span>North ↑</span>
-        {view === 'utility' && <span>Top {Math.min(10, habits.length)} of {habits.length} utility habits</span>}
+        {view === 'utility' && <span>Top {Math.min(10, habits.length)} of {countLabel(habits.length, 'utility habit')}</span>}
         {view === 'operator' && <span>Op kill spots</span>}
       </figcaption>
     </figure>

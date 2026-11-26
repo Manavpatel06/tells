@@ -56,7 +56,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 
 .team-title {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 9px;
   max-width: 100%;
   border: 0;
@@ -70,7 +70,15 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   font-variation-settings: 'wght' 700, 'wdth' 125;
 }
 
-.picker-chevron { font-size: 18px; font-weight: 500; }
+.picker-chevron {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  margin: -5px 1px 0 3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
 .match-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; font-size: 14px; }
 .match-meta span { opacity: 0.72; }
 
@@ -143,7 +151,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .habit-title { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .habit-title strong, .operator-copy strong { font-weight: 600; font-variation-settings: 'wght' 600, 'wdth' 100; }
 .habit-title span { font-size: 14px; }
-.frequency-line { display: flex; width: 100%; max-width: 272px; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
+.frequency-line { display: block; width: fit-content; max-width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
 .frequency-track { position: relative; display: block; width: 120px; max-width: 100%; height: 7px; background: #DDE3E7; }
 .frequency-fill { position: absolute; inset: 0 auto 0 0; background: var(--side-ink); }
 .frequency-interval { position: absolute; top: 0; bottom: 0; height: 7px; border-right: 1px solid var(--ink); border-left: 1px solid var(--ink); }
@@ -165,6 +173,10 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .operator-row { display: flex; gap: 12px; border-bottom: 1px solid var(--rule); padding: 12px 8px; }
 .operator-copy > span { font-size: 13px; font-variant-numeric: tabular-nums; }
 .operator-copy .operator-share { color: #43515E; }
+.operator-scope { display: flex; width: fit-content; gap: 2px; margin-top: 10px; padding: 2px; border: 1px solid var(--rule); background: var(--board); }
+.operator-scope button { border: 0; border-radius: 1px; padding: 5px 9px; background: transparent; font-size: 13px; font-weight: 600; }
+.operator-scope button[aria-pressed='true'] { background: var(--paper); }
+.operator-maps { color: #43515E; }
 .rail-note { margin: 14px 0 0; color: #43515E; font-size: 13px; }
 .round-type { padding-top: 16px; }
 .round-type + .round-type { margin-top: 14px; border-top: 1px solid var(--rule); }
@@ -182,8 +194,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .plain-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
-.sheet-screen-header { position: relative; }
-.back-button { position: absolute; right: 0; top: 0; }
+.sheet-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
 .print-sheet { background: var(--paper); padding: 18px 20px; }
 .sheet-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .sheet-heading h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; font-variation-settings: 'wght' 700, 'wdth' 125; }
@@ -192,13 +203,15 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .sheet-side { min-width: 0; }
 .sheet-side > h2 { margin: 5px 0 8px; border-bottom: 2px solid var(--side-ink); padding-bottom: 5px; font-size: 18px; font-weight: 600; }
 .sheet-side > h3 { margin: 10px 0 3px; font-size: 14px; font-weight: 600; }
-.sheet-map .map-figure { display: flex; align-items: flex-start; gap: 12px; }
-.sheet-map .map-frame { width: min(90mm, 35%); flex: 0 0 min(90mm, 35%); }
-.sheet-map .map-caption { display: flex; flex-direction: column; gap: 3px; padding: 4px 0 0; }
+.sheet-map .map-figure { display: block; }
+.sheet-map .map-frame { width: min(90mm, 100%); max-width: 90mm; flex: 0 0 auto; }
+.sheet-map .map-caption { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 4px 0 0; }
 .sheet-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sheet-table th, .sheet-table td { border-bottom: 1px solid var(--rule); padding: 4px 5px; text-align: left; vertical-align: top; }
 .sheet-table th { font-weight: 600; }
 .sheet-players { margin: 0; padding-left: 18px; font-size: 12px; }
+.sheet-players li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; }
+.sheet-players li span:last-child { grid-column: 2; }
 .sheet-side > p { margin: 3px 0; font-size: 12px; }
 
 @media (max-width: 900px) {
@@ -222,24 +235,21 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .rail-panel { padding: 14px 12px 16px; }
   .detail-drawer { padding: 14px 12px; }
   .sheet-sides { grid-template-columns: 1fr; }
-  .sheet-map .map-frame { width: min(90mm, 55%); flex-basis: min(90mm, 55%); }
-  .sheet-screen-header .page-header { padding-right: 0; }
-  .back-button { position: static; margin-bottom: 12px; }
+  .sheet-map .map-frame { width: min(90mm, 100%); }
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 8mm; }
+  @page { size: landscape; margin: 8mm; }
   :root { --board: #fff; --paper: #fff; --ink: #111; --rule: #888; --attack: #111; --defense: #555; }
   body { min-width: 0; background: #fff; color: #111; font-size: 9pt; }
   .app-shell { width: 100%; max-width: none; margin: 0; padding: 0; }
-  .sheet-screen-header, .page-footer, .page-header, .back-button { display: none !important; }
+  .sheet-toolbar, .page-footer, .page-header { display: none !important; }
   .print-sheet { padding: 0; }
   .sheet-heading { margin-bottom: 1mm; }
   .sheet-heading h1 { font-size: 16pt; }
   .sheet-sides { grid-template-columns: 1fr 1fr; gap: 7mm; }
   .sheet-side { break-inside: avoid; line-height: 1.2; }
   .sheet-side > h2 { margin: 0 0 1mm; padding-bottom: 0.5mm; font-size: 11pt; }
-  .sheet-map .map-figure { gap: 3mm; }
   .sheet-map .map-frame { width: 90mm; height: 90mm; flex-basis: 90mm; }
   .sheet-map .map-caption { font-size: 8pt; }
   .sheet-side > h3 { margin: 1mm 0 0; font-size: 9pt; line-height: 1.1; }

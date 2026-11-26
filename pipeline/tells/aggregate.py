@@ -9,7 +9,7 @@ from typing import Any
 from tells.geometry import footprint_grid
 from tells.footprint import player_positions
 from tells.habits import utility_habits
-from tells.operator_profile import operator_profile
+from tells.operator_profile import all_map_operator_profiles, operator_profile
 from tells.round_type import classify_round
 from tells.site_hits import site_hits as summarize_sites
 from tells.supplement import CastGeo
@@ -462,6 +462,7 @@ def write_static_data(
     date_range: Mapping[str, str | None] | None = None,
 ) -> None:
     root = Path(output_dir)
+    all_map_profiles = all_map_operator_profiles(aggregates)
     teams_index: dict[str, dict[str, Any]] = {}
     maps_index: dict[str, dict[str, str]] = {}
     map_payloads: dict[str, dict[str, Any]] = {}
@@ -505,6 +506,13 @@ def write_static_data(
         map_path.parent.mkdir(parents=True, exist_ok=True)
         map_path.write_text(
             json.dumps(map_payload, separators=(",", ":"), ensure_ascii=False),
+            encoding="utf-8",
+        )
+    for team_slug, profile in all_map_profiles.items():
+        data_path = root / "teams" / team_slug / "_all.json"
+        data_path.parent.mkdir(parents=True, exist_ok=True)
+        data_path.write_text(
+            json.dumps(profile, separators=(",", ":"), ensure_ascii=False),
             encoding="utf-8",
         )
     teams = sorted(teams_index.values(), key=lambda item: item["name"].casefold())

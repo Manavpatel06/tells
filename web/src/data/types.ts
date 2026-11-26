@@ -109,6 +109,29 @@ export interface OperatorProfile {
   spots: OperatorSpot[]
 }
 
+export interface OperatorMapCount {
+  name: string
+  slug: string
+  kills: number
+  first_kills: number
+}
+
+export interface AllMapOperatorPlayer extends OperatorPlayer {
+  map_counts: OperatorMapCount[]
+}
+
+export interface AllMapOperatorSide {
+  kills: number
+  first_kills: number
+  players: AllMapOperatorPlayer[]
+  spots: OperatorSpot[]
+}
+
+export interface TeamAllData {
+  team: { name: string; slug: string }
+  sides: Record<Side, AllMapOperatorSide>
+}
+
 export interface SiteHit {
   site: string
   x: number
@@ -147,4 +170,5 @@ export interface MatchupData {
   index: DataIndex
   map: MapData
   teamMap: TeamMapData
+  allMaps: TeamAllData
 }

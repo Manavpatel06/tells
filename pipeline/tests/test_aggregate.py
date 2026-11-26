@@ -2,6 +2,7 @@ import json
 
 from tells.aggregate import aggregate_team_map, build_static_data, write_static_data
 from tells.geometry import cluster_aim_points, cluster_points, footprint_grid
+from tells.habits import utility_habits
 from tells.operator_profile import operator_profile
 from tells.round_type import classify_round
 from tells.stats import wilson, wilson_interval
@@ -51,6 +52,48 @@ def test_operator_profile_uses_six_hundred_cm_and_three_kill_minimum() -> None:
     assert operator_profile(kills[:2], *args)["attack"]["spots"] == []
 
 
+def test_all_map_operator_profile_combines_counts_and_player_shares() -> None:
+    from tells.operator_profile import all_map_operator_profiles
+
+    aggregates = [
+        {
+            "team": {"name": "Synthetic A", "slug": "synthetic-a"},
+            "map": {"name": map_name, "slug": map_slug},
+            "sides": {
+                "attack": {
+                    "operator": {
+                        "kills": kills,
+                        "first_kills": first_kills,
+                        "players": [
+                            {
+                                "name": "Player A",
+                                "kills": kills,
+                                "first_kills": first_kills,
+                                "rounds_played": 10,
+                            }
+                        ],
+                    }
+                },
+                "defense": {"operator": {"kills": 0, "first_kills": 0, "players": []}},
+            },
+        }
+        for map_name, map_slug, kills, first_kills in (
+            ("Lotus", "lotus", 2, 1),
+            ("Ascent", "ascent", 1, 0),
+        )
+    ]
+
+    attack = all_map_operator_profiles(aggregates)["synthetic-a"]["sides"]["attack"]
+
+    assert attack["kills"] == 3
+    assert attack["first_kills"] == 1
+    assert attack["players"][0]["share_percentage"] == 100
+    assert attack["players"][0]["map_counts"] == [
+        {"name": "Ascent", "slug": "ascent", "kills": 1, "first_kills": 0},
+        {"name": "Lotus", "slug": "lotus", "kills": 2, "first_kills": 1},
+    ]
+
+
 def test_spatial_clustering_and_footprint_grid() -> None:
     assert cluster_points([(0, 0), (3, 4), (20, 0)], 5) == [[0, 1], [2]]
     assert cluster_aim_points(
@@ -60,6 +103,64 @@ def test_spatial_clustering_and_footprint_grid() -> None:
     assert len(grid) == 4
     assert max(grid) == 255
     assert sum(value > 0 for value in grid) == 1
+
+
+def test_utility_habits_split_spatial_clusters_on_time_gaps() -> None:
+    casts = []
+    casts_by_series = {"series-1": {}}
+    rosters = {("game-1", "player-a"): {"team_id": "team-a", "character_name": "Omen"}}
+    round_context = {}
+    times = [
+        0.0,
+        0.1,
+        0.2,
+        0.3,
+        4.3,
+        4.4,
+        4.5,
+        4.6,
+        4.7,
+        10.0,
+        10.1,
+        10.2,
+        10.3,
+        10.4,
+        15.0,
+        15.1,
+        15.2,
+        15.3,
+    ]
+    for round_no, elapsed in enumerate(times, 1):
+        event_id = f"cast-{round_no}"
+        casts.append(
+            {
+                "game_id": "game-1",
+                "round_no": round_no,
+                "t": elapsed,
+                "player_id": "player-a",
+                "team_id": "team-a",
+                "side": "attack",
+                "ability": "Dark Cover",
+                "event_id": event_id,
+            }
+        )
+        casts_by_series["series-1"][event_id] = CastGeo(100, 200, 0, 1, 0, 0, "ok")
+        round_context[("game-1", round_no, "team-a")] = ("attack", "pistol")
+
+    habits = utility_habits(
+        casts,
+        casts_by_series,
+        {"game-1": "series-1"},
+        rosters,
+        {"player-a": "Player A"},
+        round_context,
+        "team-a",
+        {"attack": len(times)},
+    )
+
+    assert len(habits) == 2
+    assert [habit["rounds"] for habit in habits] == [9, 5]
+    assert [habit["timing"]["median"] for habit in habits] == [4.3, 10.2]
 
 
 def _synthetic_aggregate_inputs() -> tuple[
@@ -211,6 +312,10 @@ def test_aggregate_team_map_and_static_json(tmp_path) -> None:
     write_static_data(written, tmp_path)
     payload = (tmp_path / "teams" / "synthetic-a" / "lotus.json").read_text(encoding="utf-8")
     assert "event_id" not in payload
+    all_maps = json.loads(
+        (tmp_path / "teams" / "synthetic-a" / "_all.json").read_text(encoding="utf-8")
+    )
+    assert all_maps["sides"]["attack"]["kills"] == 1
     assert "player_id" not in payload
     map_payload = (tmp_path / "maps" / "lotus.json").read_text(encoding="utf-8")
     assert "footprint" in map_payload

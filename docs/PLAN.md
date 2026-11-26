@@ -19,3 +19,7 @@
 
 ## Polish
 10. **Step 10 — Coverage, accessibility, and release checks.** Validate target event coverage, responsive layout, and data licensing; acceptance: project tests pass, no raw data is tracked, and all user-facing claims show sample sizes.
+
+## Review fixes
+11. **Step 04 — Review fixes.** Split utility habits on timing gaps after spatial clustering, generate all-map Operator profiles and cache current supplement joins; acceptance: synthetic timing, profile and cache tests pass, and no-change rebuilds complete under two minutes.
+12. **Web review.** Refine the print sheet, add map/all-map Operator scope, correct singular wording, improve the team picker and habit frequency layout, and move north orientation into the map; acceptance: updated screenshots, browser checks, and one-page landscape print output.

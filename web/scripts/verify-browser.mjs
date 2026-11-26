@@ -22,9 +22,12 @@ try {
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
   assert.equal(new URL(page.url()).searchParams.get('team'), 'cloud9')
   assert.equal(await page.locator('canvas[role="img"]').count(), 1)
+  assert.equal(await page.getByRole('button', { name: 'Cloud9' }).count(), 1)
+  assert.equal(await page.locator('.picker-chevron').innerText(), '')
+  await page.screenshot({ path: '../docs/screenshots/cloud9-lotus-attack-utility.png', fullPage: true })
 
   await page.locator('.habit-row').first().click()
-  await page.getByRole('heading', { name: 'Omen · Dark Cover' }).waitFor()
+  await page.getByRole('heading', { name: 'Omen, Dark Cover' }).waitFor()
   assert.match(await page.locator('.detail-sentence').innerText(), /of 155 attack rounds/)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.detail-drawer').count(), 0)
@@ -41,7 +44,18 @@ try {
 
   await page.goto(`${origin}/?team=sentinels&map=lotus&side=attack&view=operator`)
   await page.getByRole('heading', { name: 'Operator profile' }).waitFor()
-  assert.match(await page.locator('.operator-list').innerText(), /1 of 2 Op kills/)
+  assert.equal(await page.getByRole('button', { name: 'All maps' }).getAttribute('aria-pressed'), 'true')
+  assert.ok(await page.locator('.operator-list').count() > 0)
+  await page.screenshot({ path: '../docs/screenshots/sentinels-lotus-attack-operator.png', fullPage: true })
+
+  await page.goto(`${origin}/?team=cloud9&map=lotus&side=defense&view=operator`)
+  await page.getByRole('heading', { name: 'Operator profile' }).waitFor()
+  await page.getByRole('button', { name: 'All maps' }).click()
+  assert.equal(await page.getByRole('button', { name: 'All maps' }).getAttribute('aria-pressed'), 'true')
+  assert.ok(await page.locator('.operator-maps').count() > 0)
+  await page.screenshot({ path: '../docs/screenshots/cloud9-all-maps-operator.png', fullPage: true })
+  await page.getByRole('button', { name: 'This map' }).click()
+  assert.equal(await page.getByRole('button', { name: 'This map' }).getAttribute('aria-pressed'), 'true')
 
   await page.goto(`${origin}/?team=cloud9&map=abyss&side=attack&view=utility`)
   await page.getByText('No games on Abyss for Cloud9 in this data. Pick another map.', { exact: true }).waitFor()
@@ -55,12 +69,29 @@ try {
   await page.setViewportSize({ width: 1440, height: 1100 })
   await page.goto(`${origin}/sheet?team=cloud9&map=lotus`)
   await page.locator('.print-sheet').waitFor()
+  assert.equal(await page.locator('.page-header').count(), 0)
+  assert.equal(await page.locator('.map-control, .side-control').count(), 0)
+  assert.equal(await page.locator('.sheet-toolbar button').count(), 2)
+  await page.getByText('Site hits are measured on attack.', { exact: true }).waitFor()
+  const captionIsBelowMap = await page.locator('.sheet-attack .map-caption').evaluate(caption => {
+    const map = caption.closest('.map-figure')?.querySelector('.map-frame')
+    if (!map) return false
+    return caption.getBoundingClientRect().top >= map.getBoundingClientRect().bottom
+  })
+  assert.ok(captionIsBelowMap)
+  await page.screenshot({ path: '../docs/screenshots/cloud9-lotus-sheet.png', fullPage: true })
   await page.emulateMedia({ media: 'print' })
-  const pdf = await page.pdf({ format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true })
-  const pages = Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0
-  assert.equal(pages, 1, `Expected one printed sheet page, got ${pages}.`)
+  for (const format of ['A4', 'Letter']) {
+    const pdf = await page.pdf({ format, landscape: true, printBackground: true, preferCSSPageSize: true })
+    const pages = Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0
+    assert.equal(pages, 1, `Expected one printed ${format} sheet page, got ${pages}.`)
+  }
+  await page.emulateMedia({ media: 'screen' })
+  await page.getByRole('button', { name: 'Back to board' }).click()
+  await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
+  assert.equal(new URL(page.url()).pathname, '/')
   assert.deepEqual(pageErrors, [])
-  console.log('Browser checks passed: URL selections, habit detail/Escape, arrow navigation, Operator data, 375px layout, one-page print sheet.')
+  console.log('Browser checks passed: URL selections, habit detail/Escape, navigation, Operator scopes, 375px layout, and one-page A4/Letter sheets.')
 } finally {
   await browser.close()
 }

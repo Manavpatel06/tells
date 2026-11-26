@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BoardRail } from './components/BoardRail'
-import { loadIndex, loadMap, loadTeamMap } from './data/loader'
+import { loadIndex, loadMap, loadTeamAll, loadTeamMap } from './data/loader'
 import type { DataIndex, MatchupData, Side, TeamIndexEntry, View } from './data/types'
-import { displayName, sortHabits } from './data/format'
+import { countLabel, displayName, sortHabits } from './data/format'
 import { BoardMap } from './map/BoardMap'
 
 interface Selection {
@@ -147,9 +147,13 @@ export function App() {
       setIsLoading(false)
       return () => { active = false }
     }
-    Promise.all([loadMap(selection.mapSlug), loadTeamMap(team.slug, selection.mapSlug)])
-      .then(([map, teamMap]) => {
-        if (active) setMatchup({ index, map, teamMap })
+    Promise.all([
+      loadMap(selection.mapSlug),
+      loadTeamMap(team.slug, selection.mapSlug),
+      loadTeamAll(team.slug),
+    ])
+      .then(([map, teamMap, allMaps]) => {
+        if (active) setMatchup({ index, map, teamMap, allMaps })
       })
       .catch(() => {
         if (active) setError('Scouting data could not be loaded. Check the connection and try again.')
@@ -186,7 +190,13 @@ export function App() {
   }
 
   const goToBoard = () => {
-    window.history.pushState(null, '', selectionUrl(selection))
+    const query = new URLSearchParams({
+      team: selection.teamSlug,
+      map: selection.mapSlug,
+      side: selection.side,
+      view: selection.view,
+    })
+    window.history.pushState(null, '', `/?${query.toString()}`)
     setRoute('/')
   }
 
@@ -202,7 +212,7 @@ export function App() {
             aria-haspopup="listbox"
             onClick={() => setTeamMenuOpen(open => !open)}
           >
-            {team?.name ?? 'Tells'} <span className="picker-chevron" aria-hidden="true">⌄</span>
+            {team?.name ?? 'Tells'} <span className="picker-chevron" aria-hidden="true" />
           </button>
           {teamMenuOpen && index && (
             <div className="team-picker">
@@ -226,7 +236,7 @@ export function App() {
                       aria-selected={item.slug === team?.slug}
                       onClick={() => changeTeam(item)}
                     >
-                      <span>{item.name}</span><span>{item.maps.length} maps</span>
+                      <span>{item.name}</span><span>{countLabel(item.maps.length, 'map')}</span>
                     </button>
                   ))}
                 {!index.teams.some(item => item.name.toLocaleLowerCase().includes(teamQuery.toLocaleLowerCase())) && (
@@ -237,7 +247,7 @@ export function App() {
           )}
         </div>
         <p className="match-meta">
-          {mapEntry ? `${mapEntry.games} games on ${displayName(mapEntry.name)}` : `No games on ${currentMapName}`}<span>{dateLabel(index)}</span>
+          {mapEntry ? `${countLabel(mapEntry.games, 'game')} on ${displayName(mapEntry.name)}` : `No games on ${currentMapName}`}<span>{dateLabel(index)}</span>
         </p>
       </div>
       <div className="header-controls">
@@ -264,25 +274,31 @@ export function App() {
       </div>
     </header>
   )
+  const sheetToolbar = (
+    <div className="sheet-toolbar">
+      <button className="plain-button" type="button" onClick={goToBoard}>Back to board</button>
+      <button className="print-button" type="button" onClick={() => window.print()}>Print</button>
+    </div>
+  )
 
   if (error) {
-    return <main className="app-shell">{header}<section className="state-panel"><p>{error}</p><button className="plain-button" type="button" onClick={() => window.location.reload()}>Try again</button></section></main>
+    return <main className="app-shell">{route === '/sheet' ? sheetToolbar : header}<section className="state-panel"><p>{error}</p><button className="plain-button" type="button" onClick={() => window.location.reload()}>Try again</button></section></main>
   }
 
   if (!index || !resolved || isLoading) {
-    return <main className="app-shell">{header}<p className="loading-state" role="status">Loading scouting data…</p></main>
+    return <main className="app-shell">{route === '/sheet' ? sheetToolbar : header}<p className="loading-state" role="status">Loading scouting data…</p></main>
   }
 
   if (missingMap || !matchup) {
     const emptyText = `No games on ${currentMapName} for ${team?.name ?? selection.teamSlug} in this data. Pick another map.`
-    if (route === '/sheet') return <main className="app-shell">{header}<section className="state-panel"><p>{emptyText}</p><button className="plain-button" type="button" onClick={goToBoard}>Back to board</button></section></main>
+    if (route === '/sheet') return <main className="app-shell sheet-page">{sheetToolbar}<section className="state-panel"><p>{emptyText}</p></section></main>
     return <main className="app-shell">{header}<section className="state-panel" role="status"><p>{emptyText}</p></section><Footer /></main>
   }
 
   if (route === '/sheet') {
     return (
       <main className="app-shell sheet-page">
-        <div className="sheet-screen-header">{header}<button className="plain-button back-button" type="button" onClick={goToBoard}>Back to board</button></div>
+        {sheetToolbar}
         <PrintSheet data={matchup} />
         <Footer />
       </main>
@@ -312,6 +328,13 @@ export function App() {
         <BoardRail
           summary={summary}
           side={selection.side}
+          allMapOperator={matchup.allMaps.sides[selection.side]}
+          mapTotalOperatorKills={
+            matchup.teamMap.sides.attack.operator.kills
+            + matchup.teamMap.sides.defense.operator.kills
+          }
+          mapName={displayName(matchup.map.name)}
+          scopeKey={`${selection.teamSlug}:${selection.mapSlug}`}
           view={selection.view}
           selectedHabit={selectedHabit}
           hoveredHabit={hoveredHabit}
@@ -330,7 +353,7 @@ function PrintSheet({ data }: { data: MatchupData }) {
     <article className="print-sheet">
       <div className="sheet-heading">
         <h1>{data.teamMap.team.name}</h1>
-        <p>{displayName(data.map.name)} scouting sheet · {data.teamMap.games} games</p>
+        <p>{displayName(data.map.name)} scouting sheet, {countLabel(data.teamMap.games, 'game')}</p>
       </div>
       <div className="sheet-sides">
         <SheetSide data={data} side="attack" />
@@ -367,24 +390,35 @@ function SheetSide({ data, side }: { data: MatchupData; side: Side }) {
       {habits.length ? <table className="sheet-table">
         <thead><tr><th>Agent and ability</th><th>Rounds</th><th>Timing</th></tr></thead>
         <tbody>{habits.map((habit, index) => <tr key={`${habit.agent}-${habit.ability}-${index}`}>
-          <td>{displayName(habit.agent)} · {displayName(habit.ability)}</td>
+          <td>{displayName(habit.agent)}, {displayName(habit.ability)}</td>
           <td>{habit.rounds} of {habit.n} ({Math.round(habit.percentage)}%)</td>
           <td>{habit.timing.median.toFixed(1)} s median</td>
         </tr>)}</tbody>
       </table> : <p>No utility habits recorded.</p>}
       <h3>Operator</h3>
       {summary.operator.players.length ? <ul className="sheet-players">
-        {summary.operator.players.slice(0, 5).map(player => <li key={player.name}>{player.name} · {player.kills} of {summary.operator.kills} Op kills · {player.first_kills} first kills</li>)}
+        {summary.operator.players.slice(0, 5).map(player => (
+          <li key={player.name}>
+            <strong>{player.name}</strong>
+            <span>{countLabel(player.kills, 'Op kill')} out of {countLabel(summary.operator.kills, 'Op kill')}</span>
+            <span>{countLabel(player.first_kills, 'first kill')}</span>
+          </li>
+        ))}
       </ul> : <p>No Op kills recorded.</p>}
+      {side === 'defense' ? <>
+        <h3>Site hits</h3>
+        <p>Site hits are measured on attack.</p>
+      </> : <>
       <h3>Site split</h3>
       {siteCategories.length ? <table className="sheet-table">
         <thead><tr><th>Round type</th><th>Sites</th><th>Plants</th></tr></thead>
         <tbody>{siteCategories.map(category => <tr key={category.round_type}>
           <td>{category.round_type === 'half' ? 'Half buy' : category.round_type[0].toUpperCase() + category.round_type.slice(1)}</td>
-          <td>{category.sites.map(site => `${site.site} ${site.count} of ${site.n} (${Math.round(site.percentage)}%)`).join(' · ') || 'No plants'}</td>
-          <td>{category.planted} planted / {category.rounds} rounds</td>
+          <td>{category.sites.map(site => `${site.site} ${site.count} of ${countLabel(site.n, 'round')} (${Math.round(site.percentage)}%)`).join(', ') || 'No plants'}</td>
+          <td>{countLabel(category.planted, 'plant')} / {countLabel(category.rounds, 'round')}</td>
         </tr>)}</tbody>
       </table> : <p>No site hit data.</p>}
+      </>}
     </section>
   )
 }

@@ -23,16 +23,20 @@ export function formatPercent(value: number): string {
   return `${Math.round(value)}%`
 }
 
+export function countLabel(count: number, singular: string): string {
+  return `${count} ${count === 1 ? singular : `${singular}s`}`
+}
+
 export function formatWilsonRange([low, high]: [number, number]): string {
   return `${Math.round(low)}–${Math.round(high)}%`
 }
 
 export function formatRate(rate: RateFields, noun: string): string {
-  return `${rate.count} of ${rate.n} ${noun} · ${formatPercent(rate.percentage)} (90% range ${formatWilsonRange(rate.wilson_90)})`
+  return `${rate.count} of ${rate.n} ${noun}, ${formatPercent(rate.percentage)} (90% range ${formatWilsonRange(rate.wilson_90)})`
 }
 
 export function habitSentence(habit: Habit, side: Side): string {
-  return `${displayName(habit.agent)} casts ${displayName(habit.ability)} from the same spot in ${habit.rounds} of ${habit.n} ${side} rounds (${formatPercent(habit.percentage)}, 90% range ${formatWilsonRange(habit.wilson_90)}), usually ${habit.timing.median.toFixed(1)} s after barrier drop.`
+  return `${displayName(habit.agent)} casts ${displayName(habit.ability)} from the same spot in ${habit.rounds} of ${countLabel(habit.n, `${side} round`)} (${formatPercent(habit.percentage)}, 90% range ${formatWilsonRange(habit.wilson_90)}), usually ${habit.timing.median.toFixed(1)} s after barrier drop.`
 }
 
 export function formatTiming(habit: Habit): string {
@@ -40,7 +44,7 @@ export function formatTiming(habit: Habit): string {
 }
 
 export function formatOperatorShare(player: OperatorPlayer): string {
-  return `${player.kills} of ${player.operator_kills_n} Op kills · ${formatPercent(player.share_percentage)} (90% range ${formatWilsonRange(player.share_wilson_90)})`
+  return `${player.kills} of ${player.operator_kills_n} Op kills, ${formatPercent(player.share_percentage)} (90% range ${formatWilsonRange(player.share_wilson_90)})`
 }
 
 export function siteRate(site: SiteHit): RateFields {

@@ -1,4 +1,4 @@
-import type { DataIndex, MapData, TeamMapData } from './types'
+import type { DataIndex, MapData, TeamAllData, TeamMapData } from './types'
 
 const cache = new Map<string, Promise<unknown>>()
 
@@ -31,4 +31,8 @@ export function loadTeamMap(teamSlug: string, mapSlug: string): Promise<TeamMapD
   return loadJson<TeamMapData>(
     `/data/teams/${encodeURIComponent(teamSlug)}/${encodeURIComponent(mapSlug)}.json`,
   )
+}
+
+export function loadTeamAll(teamSlug: string): Promise<TeamAllData> {
+  return loadJson<TeamAllData>(`/data/teams/${encodeURIComponent(teamSlug)}/_all.json`)
 }

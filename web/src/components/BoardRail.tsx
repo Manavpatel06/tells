@@ -1,11 +1,15 @@
-import { useRef } from 'react'
-import { displayName, formatOperatorShare, formatTiming, habitSentence, siteRate, sortHabits, sortOperatorPlayers } from '../data/format'
-import type { Habit, OperatorPlayer, Side, SideSummary, SiteRoundType, View } from '../data/types'
+import { useRef, useState } from 'react'
+import { countLabel, displayName, formatOperatorShare, formatTiming, habitSentence, siteRate, sortHabits, sortOperatorPlayers } from '../data/format'
+import type { AllMapOperatorPlayer, AllMapOperatorSide, Habit, OperatorPlayer, Side, SideSummary, SiteRoundType, View } from '../data/types'
 import { habitId } from '../map/BoardMap'
 
 interface BoardRailProps {
   summary: SideSummary
   side: Side
+  allMapOperator: AllMapOperatorSide
+  mapTotalOperatorKills: number
+  mapName: string
+  scopeKey: string
   view: View
   selectedHabit: string | null
   hoveredHabit: string | null
@@ -20,9 +24,17 @@ const views: Array<{ id: View; label: string }> = [
   { id: 'sites', label: 'Sites' },
 ]
 
+function hasMapCounts(player: OperatorPlayer): player is AllMapOperatorPlayer {
+  return 'map_counts' in player && Array.isArray(player.map_counts)
+}
+
 export function BoardRail({
   summary,
   side,
+  allMapOperator,
+  mapTotalOperatorKills,
+  mapName,
+  scopeKey,
   view,
   selectedHabit,
   hoveredHabit,
@@ -58,7 +70,15 @@ export function BoardRail({
           onHoverHabit={onHoverHabit}
         />
       )}
-      {view === 'operator' && <OperatorPanel players={summary.operator.players} />}
+      {view === 'operator' && (
+        <OperatorPanel
+          mapPlayers={summary.operator.players}
+          allMapOperator={allMapOperator}
+          mapTotalOperatorKills={mapTotalOperatorKills}
+          mapName={mapName}
+          scopeKey={scopeKey}
+        />
+      )}
       {view === 'sites' && <SitesPanel siteHits={summary.site_hits} />}
       {selected && view === 'utility' && (
         <HabitDetail habit={selected} side={side} onClose={() => onSelectHabit(null)} />
@@ -82,7 +102,7 @@ function UtilityPanel({ habits, selectedHabit, hoveredHabit, onSelectHabit, onHo
     <section className="rail-panel" aria-labelledby="utility-heading">
       <div className="rail-heading">
         <h2 id="utility-heading">Utility habits</h2>
-        <span>{habits.length} habits</span>
+        <span>{countLabel(habits.length, 'habit')}</span>
       </div>
       {habits.length ? (
         <ol className="habit-list">
@@ -113,13 +133,13 @@ function UtilityPanel({ habits, selectedHabit, hoveredHabit, onSelectHabit, onHo
                   <span className="rank-number">{index + 1}</span>
                   <span className="habit-copy">
                     <span className="habit-title"><strong>{displayName(habit.agent)}</strong><span>{displayName(habit.ability)}</span></span>
-                    <span className="frequency-line"><span>{habit.rounds} of {habit.n} rounds</span><span>{Math.round(habit.percentage)}%</span></span>
+                    <span className="frequency-line">{habit.rounds} of {countLabel(habit.n, 'round')}, {Math.round(habit.percentage)}%</span>
                     <span className="frequency-track" aria-hidden="true">
                       <span className="frequency-fill" style={{ width: `${Math.min(100, Math.max(0, habit.percentage))}%` }} />
                       <span className="frequency-interval" style={{ left: `${habit.wilson_90[0]}%`, width: `${Math.max(0, habit.wilson_90[1] - habit.wilson_90[0])}%` }} />
                     </span>
                     <span className="timing-line">{formatTiming(habit)}</span>
-                    {habit.n < 8 && <span className="sample-flag">Thin sample · n={habit.n}</span>}
+                    {habit.n < 8 && <span className="sample-flag">Thin sample, n={habit.n}</span>}
                     {habit.occasional && <span className="sample-flag">Occasional</span>}
                   </span>
                 </button>
@@ -138,27 +158,48 @@ function HabitDetail({ habit, side, onClose }: { habit: Habit; side: Side; onClo
       <div className="detail-heading">
         <div>
           <p className="detail-kicker">Habit detail</p>
-          <h2 id="detail-heading">{displayName(habit.agent)} · {displayName(habit.ability)}</h2>
+          <h2 id="detail-heading">{displayName(habit.agent)}, {displayName(habit.ability)}</h2>
         </div>
         <button className="close-button" type="button" aria-label="Close habit details" onClick={onClose}>×</button>
       </div>
       <p className="detail-sentence">{habitSentence(habit, side)}</p>
-      <p className="detail-interval">90% Wilson range: {habit.wilson_90[0]}–{habit.wilson_90[1]}% · {habit.rounds} of {habit.n} rounds</p>
+      <p className="detail-interval">90% Wilson range: {habit.wilson_90[0]}–{habit.wilson_90[1]}%, {habit.rounds} of {countLabel(habit.n, 'round')}</p>
       <p className="detail-cast-label">Cast by</p>
       <ul className="cast-list">
-        {habit.players.map(player => <li key={player.name}><span>{player.name}</span><span>{player.casts} casts</span></li>)}
+        {habit.players.map(player => <li key={player.name}><span>{player.name}</span><span>{countLabel(player.casts, 'cast')}</span></li>)}
       </ul>
     </section>
   )
 }
 
-function OperatorPanel({ players }: { players: OperatorPlayer[] }) {
-  const sortedPlayers = sortOperatorPlayers(players)
+function OperatorPanel({
+  mapPlayers,
+  allMapOperator,
+  mapTotalOperatorKills,
+  mapName,
+  scopeKey,
+}: {
+  mapPlayers: OperatorPlayer[]
+  allMapOperator: AllMapOperatorSide
+  mapTotalOperatorKills: number
+  mapName: string
+  scopeKey: string
+}) {
+  const [selectedScope, setSelectedScope] = useState<{ key: string; scope: 'map' | 'all' } | null>(null)
+  const defaultScope = mapTotalOperatorKills < 8 ? 'all' : 'map'
+  const scope = selectedScope?.key === scopeKey ? selectedScope.scope : defaultScope
+  const profile = scope === 'all' ? allMapOperator : null
+  const sortedPlayers = sortOperatorPlayers(profile?.players ?? mapPlayers)
+  const totalKills = profile?.kills ?? mapPlayers.reduce((sum, player) => sum + player.kills, 0)
   return (
     <section className="rail-panel" aria-labelledby="operator-heading">
       <div className="rail-heading">
         <h2 id="operator-heading">Operator profile</h2>
-        <span>{sortedPlayers.reduce((sum, player) => sum + player.kills, 0)} kills</span>
+        <span>{countLabel(totalKills, 'Op kill')}</span>
+      </div>
+      <div className="operator-scope" role="group" aria-label="Operator scope">
+        <button type="button" aria-pressed={scope === 'map'} onClick={() => setSelectedScope({ key: scopeKey, scope: 'map' })}>This map</button>
+        <button type="button" aria-pressed={scope === 'all'} onClick={() => setSelectedScope({ key: scopeKey, scope: 'all' })}>All maps</button>
       </div>
       {sortedPlayers.length ? (
         <ol className="operator-list">
@@ -167,15 +208,20 @@ function OperatorPanel({ players }: { players: OperatorPlayer[] }) {
               <span className="rank-number">{index + 1}</span>
               <div className="operator-copy">
                 <strong>{player.name}</strong>
-                <span>{player.kills} Op kills · {player.first_kills} first kills</span>
+                <span>{countLabel(player.kills, 'Op kill')}, {countLabel(player.first_kills, 'first kill')}</span>
                 <span className="operator-share">{formatOperatorShare(player)}</span>
-                {player.thin_sample && <span className="sample-flag">Thin sample · n={player.operator_kills_n}</span>}
+                {player.thin_sample && <span className="sample-flag">Thin sample, n={player.operator_kills_n}</span>}
+                {scope === 'all' && hasMapCounts(player) && player.map_counts.length > 0 && (
+                  <span className="operator-maps">
+                    {player.map_counts.map(item => `${displayName(item.name)}: ${countLabel(item.kills, 'Op kill')}, ${countLabel(item.first_kills, 'first kill')}`).join('; ')}
+                  </span>
+                )}
               </div>
             </li>
           ))}
         </ol>
       ) : <p className="empty-panel">No Op kills recorded on this side.</p>}
-      <p className="rail-note">Spots on the map require at least three kills.</p>
+      <p className="rail-note">{scope === 'all' ? `All-map profile, including ${mapName}.` : 'Spots on the map require at least three kills.'}</p>
     </section>
   )
 }
@@ -199,15 +245,15 @@ function SitesPanel({ siteHits }: { siteHits: SiteRoundType[] }) {
         <section className="round-type" key={category.round_type}>
           <div className="round-type-heading">
             <h3>{category.round_type === 'half' ? 'Half buy' : category.round_type === 'unknown' ? 'Other' : titleCase(category.round_type)}</h3>
-            <span>{category.rounds} rounds · {category.planted} planted · {category.no_plant} no plant</span>
+            <span>{countLabel(category.rounds, 'round')}, {countLabel(category.planted, 'plant')}, {countLabel(category.no_plant, 'round without a plant')}</span>
           </div>
           {category.sites.length ? (
             <ul className="site-list">
               {category.sites.map(site => (
                 <li className="site-row" key={site.site}>
                   <span>{site.site}</span>
-                  <span>{siteRate(site).count} of {siteRate(site).n} attacks · {Math.round(site.percentage)}%</span>
-                  {site.thin_sample && <span className="sample-flag">Thin sample · n={site.n}</span>}
+                  <span>{siteRate(site).count} of {countLabel(siteRate(site).n, 'attack')}, {Math.round(site.percentage)}%</span>
+                  {site.thin_sample && <span className="sample-flag">Thin sample, n={site.n}</span>}
                   {site.median_plant_time !== null && <span className="timing-line">Median plant {site.median_plant_time.toFixed(1)} s</span>}
                 </li>
               ))}

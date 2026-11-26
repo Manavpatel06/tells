@@ -41,6 +41,25 @@ def _quantile(values: Sequence[float], probability: float) -> float:
     return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
 
 
+def split_timing_gaps(
+    component: Sequence[int], observations: Sequence[Mapping[str, Any]], gap_seconds: float = 4.0
+) -> list[list[int]]:
+    ordered = sorted(component, key=lambda index: (float(observations[index]["t"]), index))
+    groups: list[list[int]] = []
+    current: list[int] = []
+    previous_time: float | None = None
+    for index in ordered:
+        elapsed = float(observations[index]["t"])
+        if current and previous_time is not None and elapsed - previous_time > gap_seconds:
+            groups.append(current)
+            current = []
+        current.append(index)
+        previous_time = elapsed
+    if current:
+        groups.append(current)
+    return groups
+
+
 def utility_habits(
     casts: Sequence[Mapping[str, Any]],
     casts_by_series: Mapping[str, Mapping[str, CastGeo]],
@@ -111,52 +130,53 @@ def utility_habits(
             for item in observations
         ]
         for component in cluster_aim_points(points, 500, 30):
-            cluster = [observations[index] for index in component]
-            rounds = {(item["game_id"], item["round_no"]) for item in cluster}
-            if len(rounds) < HABIT_MIN_ROUNDS:
-                continue
-            times = [item["t"] for item in cluster]
-            mean_x = sum(item["x"] for item in cluster) / len(cluster)
-            mean_y = sum(item["y"] for item in cluster) / len(cluster)
-            aim_x = sum(
-                item["view_x"] / math.hypot(item["view_x"], item["view_y"])
-                for item in cluster
-            )
-            aim_y = sum(
-                item["view_y"] / math.hypot(item["view_x"], item["view_y"])
-                for item in cluster
-            )
-            aim_length = math.hypot(aim_x, aim_y) or 1
-            contributors = Counter(item["player"] for item in cluster)
-            rate = _rate(len(rounds), side_rounds.get(side, 0))
-            summaries.append(
-                {
-                    "side": side,
-                    "agent": agent,
-                    "ability": ability,
-                    "x": round(mean_x, 1),
-                    "y": round(mean_y, 1),
-                    "aim": [round(aim_x / aim_length, 3), round(aim_y / aim_length, 3)],
-                    "casts": len(cluster),
-                    "rounds": rate["count"],
-                    "n": rate["n"],
-                    "percentage": rate["percentage"],
-                    "wilson_90": rate["wilson_90"],
-                    "thin_sample": rate["thin_sample"],
-                    "occasional": bool(
-                        rate["n"] and rate["count"] / rate["n"] < OCCASIONAL_THRESHOLD
-                    ),
-                    "timing": {
-                        "q1": round(_quantile(times, 0.25), 1),
-                        "median": round(_quantile(times, 0.5), 1),
-                        "q3": round(_quantile(times, 0.75), 1),
-                    },
-                    "players": [
-                        {"name": name, "casts": count}
-                        for name, count in contributors.most_common(20)
-                    ],
-                }
-            )
+            for timed_component in split_timing_gaps(component, observations):
+                cluster = [observations[index] for index in timed_component]
+                rounds = {(item["game_id"], item["round_no"]) for item in cluster}
+                if len(rounds) < HABIT_MIN_ROUNDS:
+                    continue
+                times = [item["t"] for item in cluster]
+                mean_x = sum(item["x"] for item in cluster) / len(cluster)
+                mean_y = sum(item["y"] for item in cluster) / len(cluster)
+                aim_x = sum(
+                    item["view_x"] / math.hypot(item["view_x"], item["view_y"])
+                    for item in cluster
+                )
+                aim_y = sum(
+                    item["view_y"] / math.hypot(item["view_x"], item["view_y"])
+                    for item in cluster
+                )
+                aim_length = math.hypot(aim_x, aim_y) or 1
+                contributors = Counter(item["player"] for item in cluster)
+                rate = _rate(len(rounds), side_rounds.get(side, 0))
+                summaries.append(
+                    {
+                        "side": side,
+                        "agent": agent,
+                        "ability": ability,
+                        "x": round(mean_x, 1),
+                        "y": round(mean_y, 1),
+                        "aim": [round(aim_x / aim_length, 3), round(aim_y / aim_length, 3)],
+                        "casts": len(cluster),
+                        "rounds": rate["count"],
+                        "n": rate["n"],
+                        "percentage": rate["percentage"],
+                        "wilson_90": rate["wilson_90"],
+                        "thin_sample": rate["thin_sample"],
+                        "occasional": bool(
+                            rate["n"] and rate["count"] / rate["n"] < OCCASIONAL_THRESHOLD
+                        ),
+                        "timing": {
+                            "q1": round(_quantile(times, 0.25), 1),
+                            "median": round(_quantile(times, 0.5), 1),
+                            "q3": round(_quantile(times, 0.75), 1),
+                        },
+                        "players": [
+                            {"name": name, "casts": count}
+                            for name, count in contributors.most_common(20)
+                        ],
+                    }
+                )
     return sorted(
         summaries,
         key=lambda item: (-item["rounds"], item["agent"], item["ability"]),

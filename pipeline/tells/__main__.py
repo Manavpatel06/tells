@@ -1,11 +1,14 @@
 import argparse
 from collections import Counter, defaultdict
 from collections.abc import Sequence
+from pathlib import Path
 
+from tells.aggregation_cache import aggregate_fingerprint, load_aggregate_cache, save_aggregate_cache
 from tells.aggregate import build_static_data, game_date_range, write_static_data
 from tells.cache import build_series_cache
-from tells.config import PROJECT_ROOT
+from tells.config import PROJECT_ROOT, STL_DATA_DIR
 from tells.io import load_games, load_players, load_rosters, load_series_index, load_teams
+from tells.operator_profile import all_map_operator_profiles
 from tells.supplement import load_casts
 from tells.validation import round_score_mismatches
 
@@ -161,23 +164,53 @@ def _build(
     ]
     game_ids = {row.get("game_id") for row in games}
     rosters = [row for row in load_rosters() if row.get("game_id") in game_ids]
-    caches = {
-        series_id: build_series_cache(series_id)
-        for series_id in included_series
+    series_with_games = {
+        series_id: row
+        for series_id, row in included_series.items()
         if any(game.get("series_id") == series_id for game in games)
     }
-    casts_by_series = {series_id: load_casts(series_id) for series_id in caches}
-    aggregates = build_static_data(
-        games,
-        rosters,
-        load_players(),
-        load_teams(),
-        caches,
-        casts_by_series,
-        {name.casefold() for name in team_names} if team_names else None,
-        {name.casefold() for name in map_names} if map_names else None,
+    team_filter = sorted(name.casefold() for name in team_names) if team_names else None
+    map_filter = sorted(name.casefold() for name in map_names) if map_names else None
+    source_paths = [
+        STL_DATA_DIR / "val" / "series.csv",
+        STL_DATA_DIR / "meta" / "games.csv",
+        STL_DATA_DIR / "meta" / "rosters.csv",
+        STL_DATA_DIR / "meta" / "players.csv",
+        STL_DATA_DIR / "meta" / "teams.csv",
+        *(
+            STL_DATA_DIR / row["file"]
+            for row in series_with_games.values()
+        ),
+        *(
+            STL_DATA_DIR / "val-ability-supplements" / f"{series_id}.jsonl.zst"
+            for series_id in series_with_games
+        ),
+        *Path(__file__).parent.glob("*.py"),
+    ]
+    fingerprint = aggregate_fingerprint(
+        source_paths, {"teams": team_filter, "maps": map_filter}
     )
+    aggregates = load_aggregate_cache(fingerprint, PROJECT_ROOT / ".cache")
+    cache_hit = aggregates is not None
+    if aggregates is None:
+        caches = {
+            series_id: build_series_cache(series_id)
+            for series_id in series_with_games
+        }
+        casts_by_series = {series_id: load_casts(series_id) for series_id in caches}
+        aggregates = build_static_data(
+            games,
+            rosters,
+            load_players(),
+            load_teams(),
+            caches,
+            casts_by_series,
+            set(team_filter) if team_filter is not None else None,
+            set(map_filter) if map_filter is not None else None,
+        )
+        save_aggregate_cache(aggregates, fingerprint, PROJECT_ROOT / ".cache")
     write_static_data(aggregates, BUILD_OUTPUT_DIR, game_date_range(games))
+    print(f"aggregate cache: {'hit' if cache_hit else 'miss'}")
     team_count = len(
         {item["team"]["slug"] for item in aggregates if isinstance(item.get("team"), dict)}
     )
@@ -214,7 +247,8 @@ def _print_featured_summaries(aggregates: list[dict[str, object]]) -> None:
         defense = sides["defense"]
         habits = [
             f"{item['agent']} {item['ability']} {item['rounds']}/{item['n']} "
-            f"median={item['timing']['median']}s"
+            f"median={item['timing']['median']}s "
+            f"middle={item['timing']['q1']}-{item['timing']['q3']}s"
             for item in attack["habits"][:5]
         ]
         plants = [
@@ -243,6 +277,24 @@ def _print_featured_summaries(aggregates: list[dict[str, object]]) -> None:
             f"attack site hits={'; '.join(plants) or 'none'}; "
             f"map site centers={'; '.join(centres) or 'none'}"
         )
+    cloud9 = all_map_operator_profiles(aggregates).get("cloud9")
+    if cloud9 is not None:
+        for side in ("attack", "defense"):
+            players = cloud9["sides"][side]["players"]
+            summaries = []
+            for player in players:
+                map_counts = ", ".join(
+                    f"{item['name']}={item['kills']}"
+                    for item in player["map_counts"]
+                )
+                summary = (
+                    f"{player['name']}={player['kills']} kills/"
+                    f"{player['first_kills']} first"
+                )
+                if map_counts:
+                    summary += f" ({map_counts})"
+                summaries.append(summary)
+            print(f"Cloud9 all-maps Operator {side}: {'; '.join(summaries) or 'none'}")
 
 
 if __name__ == "__main__":

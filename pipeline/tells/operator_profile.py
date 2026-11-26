@@ -22,6 +22,104 @@ def _is_operator(weapon: Any) -> bool:
     return str(weapon or "").casefold().replace(" ", "") in {"operator", "op"}
 
 
+def all_map_operator_profiles(
+    aggregates: Sequence[Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    teams: dict[str, dict[str, Any]] = {}
+    for aggregate in aggregates:
+        team = aggregate.get("team")
+        map_data = aggregate.get("map")
+        sides = aggregate.get("sides")
+        if not isinstance(team, Mapping) or not isinstance(map_data, Mapping) or not isinstance(sides, Mapping):
+            continue
+        team_slug = str(team.get("slug", ""))
+        if not team_slug:
+            continue
+        profile = teams.setdefault(
+            team_slug,
+            {
+                "team": {"name": team.get("name", "Unknown team"), "slug": team_slug},
+                "sides": {
+                    side: {"kills": 0, "first_kills": 0, "players": {}}
+                    for side in ("attack", "defense")
+                },
+            },
+        )
+        map_name = str(map_data.get("name", "Unknown map"))
+        map_slug = str(map_data.get("slug", ""))
+        for side in ("attack", "defense"):
+            side_data = sides.get(side)
+            if not isinstance(side_data, Mapping):
+                continue
+            operator = side_data.get("operator")
+            if not isinstance(operator, Mapping):
+                continue
+            team_side = profile["sides"][side]
+            team_side["kills"] += int(operator.get("kills", 0))
+            team_side["first_kills"] += int(operator.get("first_kills", 0))
+            players = operator.get("players", [])
+            if not isinstance(players, Sequence):
+                continue
+            for player in players:
+                if not isinstance(player, Mapping):
+                    continue
+                name = str(player.get("name", "Unknown player"))
+                player_summary = team_side["players"].setdefault(
+                    name,
+                    {
+                        "name": name,
+                        "kills": 0,
+                        "first_kills": 0,
+                        "rounds_played": 0,
+                        "map_counts": {},
+                    },
+                )
+                kills = int(player.get("kills", 0))
+                first_kills = int(player.get("first_kills", 0))
+                player_summary["kills"] += kills
+                player_summary["first_kills"] += first_kills
+                player_summary["rounds_played"] += int(player.get("rounds_played", 0))
+                map_counts = player_summary["map_counts"]
+                map_counts[map_slug] = {
+                    "name": map_name,
+                    "slug": map_slug,
+                    "kills": kills,
+                    "first_kills": first_kills,
+                }
+
+    result: dict[str, dict[str, Any]] = {}
+    for team_slug, team_profile in teams.items():
+        side_profiles: dict[str, dict[str, Any]] = {}
+        for side, side_data in team_profile["sides"].items():
+            total_kills = side_data["kills"]
+            players = []
+            for player in side_data["players"].values():
+                low, high = wilson(player["kills"], total_kills)
+                players.append(
+                    {
+                        **player,
+                        "share_percentage": round(100 * player["kills"] / total_kills, 1)
+                        if total_kills
+                        else 0.0,
+                        "share_wilson_90": [round(100 * low, 1), round(100 * high, 1)],
+                        "operator_kills_n": total_kills,
+                        "thin_sample": total_kills < THIN_SAMPLE_THRESHOLD,
+                        "map_counts": sorted(
+                            player["map_counts"].values(),
+                            key=lambda item: item["name"].casefold(),
+                        ),
+                    }
+                )
+            side_profiles[side] = {
+                "kills": total_kills,
+                "first_kills": side_data["first_kills"],
+                "players": sorted(players, key=lambda item: (-item["kills"], item["name"])),
+                "spots": [],
+            }
+        result[team_slug] = {"team": team_profile["team"], "sides": side_profiles}
+    return result
+
+
 def operator_profile(
     kills: Sequence[Mapping[str, Any]],
     players_by_game: Mapping[str, Sequence[tuple[str, str, str]]],

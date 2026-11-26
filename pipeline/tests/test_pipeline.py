@@ -9,6 +9,7 @@ import zstandard
 from tells import cache, config
 from tells import __main__ as cli
 from tells.io import load_games, load_players, load_rosters, load_series_index, load_teams, read_jsonl_zst
+from tells import supplement
 from tells.supplement import CastGeo, load_casts
 from tells.timeline import AbilityCast, Kill, Plant, RoundEnd, RoundStart, timeline
 from tells.validation import round_score_mismatches
@@ -354,10 +355,35 @@ def test_load_casts_joins_supplement_by_grid_event_id(tmp_path: Path) -> None:
         "quality": "ok",
     }
     path.write_bytes(zstandard.ZstdCompressor().compress((json.dumps(row) + "\n").encode()))
-    assert load_casts("10", tmp_path) == {
+    assert load_casts("10", tmp_path, tmp_path / "cache") == {
         "cast-1": CastGeo(1.0, 2.0, 3.0, 0.0, 0.0, 1.0, "ok")
     }
     assert load_casts("missing", tmp_path) == {}
+
+
+def test_load_casts_reuses_current_supplement_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    supplement_dir = tmp_path / "val-ability-supplements"
+    supplement_dir.mkdir()
+    path = supplement_dir / "10.jsonl.zst"
+    row = {
+        "grid_event_id": "cast-1",
+        "interpolated": {
+            "position": {"x": 1, "y": 2, "z": 3},
+            "view": {"x": 0, "y": 0, "z": 1},
+        },
+        "quality": "ok",
+    }
+    path.write_bytes(zstandard.ZstdCompressor().compress((json.dumps(row) + "\n").encode()))
+    cache_dir = tmp_path / "cache"
+    expected = {"cast-1": CastGeo(1.0, 2.0, 3.0, 0.0, 0.0, 1.0, "ok")}
+    assert load_casts("10", tmp_path, cache_dir) == expected
+    assert (cache_dir / "supplements" / "10.json").exists()
+
+    def should_not_read(_: Path) -> None:
+        raise AssertionError("current supplement cache should be reused")
+
+    monkeypatch.setattr(supplement, "read_jsonl_zst", should_not_read)
+    assert load_casts("10", tmp_path, cache_dir) == expected
 
 
 def test_cache_build_and_skip_when_cache_is_newer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -455,7 +481,11 @@ def test_build_cli_filters_coverage_and_writes_aggregates(
         cli,
         "load_series_index",
         lambda: [
-            {"series_id": "10", "event": "VCT Americas - Stage 2 2025"},
+            {
+                "series_id": "10",
+                "event": "VCT Americas - Stage 2 2025",
+                "file": "val/synthetic.zst",
+            },
             {"series_id": "11", "event": "Other Event"},
         ],
     )
@@ -486,10 +516,14 @@ def test_build_cli_filters_coverage_and_writes_aggregates(
         ),
     )
     monkeypatch.setattr(cli, "BUILD_OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(cli, "PROJECT_ROOT", tmp_path)
 
     assert cli.main(["build", "--team", "Synthetic A", "--map", "Lotus"]) == 0
     assert seen["output"] == tmp_path
     assert seen["arguments"][4] == {"10": {"series_id": "10"}}
     assert seen["arguments"][5] == {"10": {}}
     assert seen["arguments"][6:] == ({"synthetic a"}, {"lotus"})
-    assert capsys.readouterr().out == "built 0 teams, 0 maps, 1 team/map files\n"
+    assert capsys.readouterr().out == (
+        "aggregate cache: miss\n"
+        "built 0 teams, 0 maps, 1 team/map files\n"
+    )
