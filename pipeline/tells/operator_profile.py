@@ -39,6 +39,8 @@ def all_map_operator_profiles(
             team_slug,
             {
                 "team": {"name": team.get("name", "Unknown team"), "slug": team_slug},
+                "games": 0,
+                "maps": set(),
                 "sides": {
                     side: {"kills": 0, "first_kills": 0, "players": {}}
                     for side in ("attack", "defense")
@@ -47,6 +49,8 @@ def all_map_operator_profiles(
         )
         map_name = str(map_data.get("name", "Unknown map"))
         map_slug = str(map_data.get("slug", ""))
+        profile["games"] += int(aggregate.get("games", 0))
+        profile["maps"].add(map_slug)
         for side in ("attack", "defense"):
             side_data = sides.get(side)
             if not isinstance(side_data, Mapping):
@@ -116,7 +120,12 @@ def all_map_operator_profiles(
                 "players": sorted(players, key=lambda item: (-item["kills"], item["name"])),
                 "spots": [],
             }
-        result[team_slug] = {"team": team_profile["team"], "sides": side_profiles}
+        result[team_slug] = {
+            "team": team_profile["team"],
+            "games": team_profile["games"],
+            "maps": len(team_profile["maps"]),
+            "sides": side_profiles,
+        }
     return result
 
 

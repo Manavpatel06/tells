@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from tells.geometry import footprint_grid
 from tells.footprint import player_positions
@@ -13,6 +13,11 @@ from tells.operator_profile import all_map_operator_profiles, operator_profile
 from tells.round_type import classify_round
 from tells.site_hits import site_hits as summarize_sites
 from tells.supplement import CastGeo
+
+
+class StaticData(TypedDict):
+    team_maps: list[dict[str, Any]]
+    all_maps: dict[str, dict[str, Any]]
 
 
 def _value(row: Mapping[str, Any], *keys: str) -> Any:
@@ -153,6 +158,7 @@ def aggregate_team_map(
     caches: Mapping[str, Mapping[str, Any]],
     casts_by_series: Mapping[str, Mapping[str, CastGeo]],
     bounds_by_game: Mapping[str, Mapping[str, Any]],
+    minimum_games: int = 4,
 ) -> dict[str, Any] | None:
     game_rows = {
         game_id: game
@@ -165,7 +171,7 @@ def aggregate_team_map(
         for game_id, game in game_rows.items()
         if team_id in roster_teams.get(game_id, set()) | _metadata_team_ids(game)
     }
-    if len(team_game_ids) < 4:
+    if len(team_game_ids) < minimum_games:
         return None
 
     team_names = _id_map(teams, ("team_id", "teamId", "id"), ("team_name", "name", "team"))
@@ -428,21 +434,21 @@ def build_static_data(
     casts_by_series: Mapping[str, Mapping[str, CastGeo]],
     team_filter: set[str] | None = None,
     map_filter: set[str] | None = None,
-) -> list[dict[str, Any]]:
+) -> StaticData:
     team_names = _id_map(teams, ("team_id", "teamId", "id"), ("team_name", "name", "team"))
     team_names.update(_game_team_names(games))
     aggregates: list[dict[str, Any]] = []
-    for team_id, map_name in eligible_team_maps(games, rosters):
+    all_map_aggregates: list[dict[str, Any]] = []
+    eligible_maps = set(eligible_team_maps(games, rosters))
+    bounds_by_game = {
+        str(game_id): bounds
+        for cache in caches.values()
+        for game_id, bounds in cache.get("bounds_by_game", {}).items()
+    }
+    for team_id, map_name in eligible_team_maps(games, rosters, minimum_games=1):
         team_name = team_names.get(team_id, "Unknown team")
         if team_filter and team_name.casefold() not in team_filter:
             continue
-        if map_filter and map_name.casefold() not in map_filter:
-            continue
-        bounds_by_game = {
-            str(game_id): bounds
-            for cache in caches.values()
-            for game_id, bounds in cache.get("bounds_by_game", {}).items()
-        }
         aggregate = aggregate_team_map(
             team_id,
             map_name,
@@ -453,13 +459,21 @@ def build_static_data(
             caches,
             casts_by_series,
             bounds_by_game,
+            minimum_games=1,
         )
         if aggregate is not None:
-            aggregates.append(aggregate)
-    return sorted(
-        aggregates,
-        key=lambda item: (item["team"]["name"].casefold(), item["map"]["name"].casefold()),
+            all_map_aggregates.append(aggregate)
+            if (team_id, map_name) in eligible_maps and not (
+                map_filter and map_name.casefold() not in map_filter
+            ):
+                aggregates.append(aggregate)
+    aggregates.sort(
+        key=lambda item: (item["team"]["name"].casefold(), item["map"]["name"].casefold())
     )
+    return {
+        "team_maps": aggregates,
+        "all_maps": all_map_operator_profiles(all_map_aggregates),
+    }
 
 
 def game_date_range(games: Sequence[Mapping[str, Any]]) -> dict[str, str | None]:
@@ -482,12 +496,13 @@ def game_date_range(games: Sequence[Mapping[str, Any]]) -> dict[str, str | None]
 
 
 def write_static_data(
-    aggregates: Sequence[Mapping[str, Any]],
+    static_data: StaticData,
     output_dir: str | Path,
     date_range: Mapping[str, str | None] | None = None,
 ) -> None:
     root = Path(output_dir)
-    all_map_profiles = all_map_operator_profiles(aggregates)
+    aggregates = static_data["team_maps"]
+    all_map_profiles = static_data["all_maps"]
     teams_index: dict[str, dict[str, Any]] = {}
     maps_index: dict[str, dict[str, str]] = {}
     map_payloads: dict[str, dict[str, Any]] = {}

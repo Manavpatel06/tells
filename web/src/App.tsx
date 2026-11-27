@@ -394,11 +394,11 @@ export function App() {
           summary={summary}
           side={selection.side}
           allMapOperator={matchup.allMaps.sides[selection.side]}
+          allMapCoverage={{ games: matchup.allMaps.games, maps: matchup.allMaps.maps }}
           mapTotalOperatorKills={
             matchup.teamMap.sides.attack.operator.kills
             + matchup.teamMap.sides.defense.operator.kills
           }
-          mapName={displayName(matchup.map.name)}
           scopeKey={`${selection.teamSlug}:${selection.mapSlug}`}
           view={selection.view}
           roundFilter={selection.rounds}

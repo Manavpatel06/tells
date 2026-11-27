@@ -400,6 +400,7 @@ def test_aggregate_team_map_and_static_json(tmp_path) -> None:
     all_maps = json.loads(
         (tmp_path / "teams" / "synthetic-a" / "_all.json").read_text(encoding="utf-8")
     )
+    assert (all_maps["games"], all_maps["maps"]) == (4, 1)
     assert all_maps["sides"]["attack"]["kills"] == 1
     assert "player_id" not in payload
     map_payload = (tmp_path / "maps" / "lotus.json").read_text(encoding="utf-8")
@@ -422,3 +423,90 @@ def test_aggregate_team_map_and_static_json(tmp_path) -> None:
 
     for path in tmp_path.rglob("*.json"):
         check_shape(json.loads(path.read_text(encoding="utf-8")))
+
+
+def test_all_maps_operator_includes_games_below_map_file_threshold(tmp_path) -> None:
+    games, rosters, players, teams, caches, casts = _synthetic_aggregate_inputs()
+    cache = caches["series-1"]
+    for game_index in range(5, 8):
+        game_id = f"game-{game_index}"
+        map_name = "Lotus" if game_index == 5 else "Split"
+        games.append(
+            {
+                "game_id": game_id,
+                "series_id": "series-1",
+                "map_name": map_name,
+                "team1_id": "team-a",
+                "team2_id": "team-b",
+            }
+        )
+        rosters.extend(
+            {
+                "game_id": game_id,
+                "player_id": player_id,
+                "team_id": team_id,
+                "character_name": "Omen",
+            }
+            for player_id, team_id in (("player-a", "team-a"), ("player-b", "team-b"))
+        )
+        cache["round_starts"].append(
+            {
+                "game_id": game_id,
+                "round_no": 1,
+                "team_sides": {"team-a": "attack", "team-b": "defense"},
+                "team_loadout": {"team-a": 1000, "team-b": 1000},
+            }
+        )
+        cache["round_ends"].append({"game_id": game_id, "round_no": 1})
+        cache["bounds_by_game"][game_id] = {
+            "minX": -10000,
+            "minY": -10000,
+            "maxX": 10000,
+            "maxY": 10000,
+        }
+        if game_index >= 6:
+            cache["kills"].append(
+                {
+                    "game_id": game_id,
+                    "round_no": 1,
+                    "killer_id": "player-a",
+                    "killer_team_id": "team-a",
+                    "weapon": "operator",
+                    "first_kill": game_index == 6,
+                    "killer_xy": [400, 500],
+                    "victim_xy": [600, 700],
+                }
+            )
+
+    static_data = build_static_data(
+        games,
+        rosters,
+        players,
+        teams,
+        caches,
+        casts,
+        team_filter={"synthetic a"},
+        map_filter={"lotus"},
+    )
+
+    assert [(item["map"]["name"], item["games"]) for item in static_data["team_maps"]] == [
+        ("Lotus", 5)
+    ]
+    all_maps = static_data["all_maps"]["synthetic-a"]
+    assert (all_maps["games"], all_maps["maps"]) == (7, 2)
+    attack = all_maps["sides"]["attack"]
+    assert attack["kills"] == 3
+    assert attack["players"][0]["map_counts"] == [
+        {"name": "Lotus", "slug": "lotus", "kills": 1, "first_kills": 1},
+        {"name": "Split", "slug": "split", "kills": 2, "first_kills": 1},
+    ]
+
+    write_static_data(static_data, tmp_path)
+
+    assert (tmp_path / "teams" / "synthetic-a" / "lotus.json").exists()
+    assert not (tmp_path / "teams" / "synthetic-a" / "split.json").exists()
+    payload = json.loads(
+        (tmp_path / "teams" / "synthetic-a" / "_all.json").read_text(encoding="utf-8")
+    )
+    assert (payload["games"], payload["maps"]) == (7, 2)
+    assert payload["sides"]["attack"]["kills"] == 3

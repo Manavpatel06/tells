@@ -12,7 +12,7 @@ Tells is a VALORANT scouting board for coaches and analysts preparing for an opp
 - **Confidence:** counts accompany percentages; detail views show 90% Wilson ranges, and samples under eight are marked thin.
 - **Scouting sheet:** a one-page printable summary for both sides.
 
-For example, on Lotus attack Cloud9's Viper throws the same Poison Cloud in **39 of 155 rounds (25%, 90% range 20-31%)**, a median **0.7 seconds after barrier drop**. Across all maps, OXY takes **30 of Cloud9's 34 Operator kills** on defense, 12 of them first kills.
+For example, on Lotus attack Cloud9's Viper throws the same Poison Cloud in **39 of 155 rounds (25%, 90% range 20-31%)**, a median **0.7 seconds after barrier drop**. Across 45 Cloud9 games on 10 maps, OXY takes **49 of the team's 55 Operator kills**, all on defense, 16 of them first kills.
 
 ## Screenshots
 

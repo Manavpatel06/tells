@@ -8,8 +8,8 @@ interface BoardRailProps {
   summary: SideSummary
   side: Side
   allMapOperator: AllMapOperatorSide
+  allMapCoverage: { games: number; maps: number }
   mapTotalOperatorKills: number
-  mapName: string
   scopeKey: string
   view: View
   roundFilter: RoundFilter
@@ -34,8 +34,8 @@ export function BoardRail({
   summary,
   side,
   allMapOperator,
+  allMapCoverage,
   mapTotalOperatorKills,
-  mapName,
   scopeKey,
   view,
   roundFilter,
@@ -79,8 +79,8 @@ export function BoardRail({
         <OperatorPanel
           mapPlayers={summary.operator.players}
           allMapOperator={allMapOperator}
+          allMapCoverage={allMapCoverage}
           mapTotalOperatorKills={mapTotalOperatorKills}
-          mapName={mapName}
           scopeKey={scopeKey}
         />
       )}
@@ -185,14 +185,14 @@ function HabitDetail({ habit, side, roundFilter, onClose }: { habit: Habit; side
 function OperatorPanel({
   mapPlayers,
   allMapOperator,
+  allMapCoverage,
   mapTotalOperatorKills,
-  mapName,
   scopeKey,
 }: {
   mapPlayers: OperatorPlayer[]
   allMapOperator: AllMapOperatorSide
+  allMapCoverage: { games: number; maps: number }
   mapTotalOperatorKills: number
-  mapName: string
   scopeKey: string
 }) {
   const [selectedScope, setSelectedScope] = useState<{ key: string; scope: 'map' | 'all' } | null>(null)
@@ -231,7 +231,7 @@ function OperatorPanel({
           ))}
         </ol>
       ) : <p className="empty-panel">No Op kills recorded on this side.</p>}
-      <p className="rail-note">{scope === 'all' ? `All-map profile, including ${mapName}.` : 'Spots on the map require at least three kills.'}</p>
+      <p className="rail-note">{scope === 'all' ? `Across ${allMapCoverage.games} games on ${allMapCoverage.maps} maps.` : 'Spots on the map require at least three kills.'}</p>
     </section>
   )
 }

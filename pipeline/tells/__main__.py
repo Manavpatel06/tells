@@ -9,7 +9,6 @@ from tells.aggregate import build_static_data, game_date_range, write_static_dat
 from tells.cache import build_series_cache
 from tells.config import PROJECT_ROOT, STL_DATA_DIR
 from tells.io import load_games, load_players, load_rosters, load_series_index, load_teams
-from tells.operator_profile import all_map_operator_profiles
 from tells.round_type import classify_round
 from tells.supplement import load_casts
 from tells.validation import round_score_mismatches
@@ -251,15 +250,15 @@ def _build(
     fingerprint = aggregate_fingerprint(
         source_paths, {"teams": team_filter, "maps": map_filter}
     )
-    aggregates = load_aggregate_cache(fingerprint, PROJECT_ROOT / ".cache")
-    cache_hit = aggregates is not None
-    if aggregates is None:
+    static_data = load_aggregate_cache(fingerprint, PROJECT_ROOT / ".cache")
+    cache_hit = static_data is not None
+    if static_data is None:
         caches = {
             series_id: build_series_cache(series_id)
             for series_id in series_with_games
         }
         casts_by_series = {series_id: load_casts(series_id) for series_id in caches}
-        aggregates = build_static_data(
+        static_data = build_static_data(
             games,
             rosters,
             load_players(),
@@ -269,8 +268,9 @@ def _build(
             set(team_filter) if team_filter is not None else None,
             set(map_filter) if map_filter is not None else None,
         )
-        save_aggregate_cache(aggregates, fingerprint, PROJECT_ROOT / ".cache")
-    write_static_data(aggregates, BUILD_OUTPUT_DIR, game_date_range(games))
+        save_aggregate_cache(static_data, fingerprint, PROJECT_ROOT / ".cache")
+    aggregates = static_data["team_maps"]
+    write_static_data(static_data, BUILD_OUTPUT_DIR, game_date_range(games))
     print(f"aggregate cache: {'hit' if cache_hit else 'miss'}")
     team_count = len(
         {item["team"]["slug"] for item in aggregates if isinstance(item.get("team"), dict)}
@@ -282,11 +282,14 @@ def _build(
         f"built {team_count} teams, {map_count} maps, "
         f"{len(aggregates)} team/map files"
     )
-    _print_featured_summaries(aggregates)
+    _print_featured_summaries(aggregates, static_data["all_maps"])
     return 0
 
 
-def _print_featured_summaries(aggregates: list[dict[str, object]]) -> None:
+def _print_featured_summaries(
+    aggregates: list[dict[str, object]],
+    all_map_profiles: dict[str, dict[str, object]],
+) -> None:
     for team_name in ("Cloud9", "Sentinels"):
         aggregate = next(
             (
@@ -338,10 +341,24 @@ def _print_featured_summaries(aggregates: list[dict[str, object]]) -> None:
             f"attack site hits={'; '.join(plants) or 'none'}; "
             f"map site centers={'; '.join(centres) or 'none'}"
         )
-    cloud9 = all_map_operator_profiles(aggregates).get("cloud9")
-    if cloud9 is not None:
+    for team_name in ("Cloud9", "Sentinels"):
+        profile = next(
+            (
+                item
+                for item in all_map_profiles.values()
+                if isinstance(item.get("team"), dict)
+                and item["team"].get("name", "").casefold() == team_name.casefold()
+            ),
+            None,
+        )
+        if profile is None:
+            continue
+        print(
+            f"{team_name} all-maps Operator across {profile['games']} games "
+            f"on {profile['maps']} maps:"
+        )
         for side in ("attack", "defense"):
-            players = cloud9["sides"][side]["players"]
+            players = profile["sides"][side]["players"]
             summaries = []
             for player in players:
                 map_counts = ", ".join(
@@ -355,7 +372,7 @@ def _print_featured_summaries(aggregates: list[dict[str, object]]) -> None:
                 if map_counts:
                     summary += f" ({map_counts})"
                 summaries.append(summary)
-            print(f"Cloud9 all-maps Operator {side}: {'; '.join(summaries) or 'none'}")
+            print(f"  {side}: {'; '.join(summaries) or 'none'}")
 
 
 if __name__ == "__main__":

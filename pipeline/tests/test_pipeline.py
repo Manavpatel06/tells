@@ -642,13 +642,14 @@ def test_build_cli_filters_coverage_and_writes_aggregates(
     monkeypatch.setattr(
         cli,
         "build_static_data",
-        lambda *args: seen.update({"arguments": args}) or [{"team": "Synthetic A"}],
+        lambda *args: seen.update({"arguments": args})
+        or {"team_maps": [], "all_maps": {}},
     )
     monkeypatch.setattr(
         cli,
         "write_static_data",
-        lambda aggregates, output_dir, dates: seen.update(
-            {"aggregates": aggregates, "output": output_dir, "dates": dates}
+        lambda static_data, output_dir, dates: seen.update(
+            {"static_data": static_data, "output": output_dir, "dates": dates}
         ),
     )
     monkeypatch.setattr(cli, "BUILD_OUTPUT_DIR", tmp_path)
@@ -661,5 +662,5 @@ def test_build_cli_filters_coverage_and_writes_aggregates(
     assert seen["arguments"][6:] == ({"synthetic a"}, {"lotus"})
     assert capsys.readouterr().out == (
         "aggregate cache: miss\n"
-        "built 0 teams, 0 maps, 1 team/map files\n"
+        "built 0 teams, 0 maps, 0 team/map files\n"
     )

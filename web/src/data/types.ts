@@ -140,6 +140,8 @@ export interface AllMapOperatorSide {
 
 export interface TeamAllData {
   team: { name: string; slug: string }
+  games: number
+  maps: number
   sides: Record<Side, AllMapOperatorSide>
 }
 

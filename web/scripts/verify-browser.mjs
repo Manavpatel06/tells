@@ -105,6 +105,7 @@ try {
   }))
   assert.deepEqual(selectedScopeColors, { background: 'rgb(30, 106, 134)', color: 'rgb(255, 255, 255)' })
   assert.ok(await page.locator('.operator-maps').count() > 0)
+  assert.match(await page.locator('.rail-note').innerText(), /^Across \d+ games on \d+ maps\.$/)
   await page.getByText('No Op spots on this map', { exact: true }).waitFor()
   await page.screenshot({ path: '../docs/screenshots/cloud9-all-maps-operator.png', fullPage: true })
   await page.getByRole('button', { name: 'This map' }).click()

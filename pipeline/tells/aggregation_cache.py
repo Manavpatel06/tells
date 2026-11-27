@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-_CACHE_VERSION = 1
+_CACHE_VERSION = 2
 
 
 def aggregate_fingerprint(
@@ -28,7 +28,7 @@ def aggregate_fingerprint(
 
 def load_aggregate_cache(
     fingerprint: str, cache_dir: str | Path
-) -> list[dict[str, Any]] | None:
+) -> dict[str, Any] | None:
     path = Path(cache_dir) / "aggregates" / f"{fingerprint}.json"
     if not path.exists():
         return None
@@ -40,15 +40,16 @@ def load_aggregate_cache(
         not isinstance(payload, dict)
         or payload.get("cache_version") != _CACHE_VERSION
         or payload.get("fingerprint") != fingerprint
-        or not isinstance(payload.get("aggregates"), list)
-        or not all(isinstance(item, dict) for item in payload["aggregates"])
+        or not isinstance(payload.get("static_data"), dict)
+        or not isinstance(payload["static_data"].get("team_maps"), list)
+        or not isinstance(payload["static_data"].get("all_maps"), dict)
     ):
         return None
-    return payload["aggregates"]
+    return payload["static_data"]
 
 
 def save_aggregate_cache(
-    aggregates: Sequence[Mapping[str, Any]], fingerprint: str, cache_dir: str | Path
+    static_data: Mapping[str, Any], fingerprint: str, cache_dir: str | Path
 ) -> None:
     path = Path(cache_dir) / "aggregates" / f"{fingerprint}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,7 +58,7 @@ def save_aggregate_cache(
             {
                 "cache_version": _CACHE_VERSION,
                 "fingerprint": fingerprint,
-                "aggregates": aggregates,
+                "static_data": static_data,
             },
             separators=(",", ":"),
             ensure_ascii=False,

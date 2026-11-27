@@ -13,11 +13,14 @@ def test_aggregate_cache_uses_source_metadata_and_round_trips(tmp_path: Path) ->
     source.write_text("synthetic input\n", encoding="utf-8")
     cache_dir = tmp_path / "cache"
     fingerprint = aggregate_fingerprint([source], {"team": "Synthetic"})
-    aggregates = [{"team": {"name": "Synthetic"}, "games": 4}]
+    static_data = {
+        "team_maps": [{"team": {"name": "Synthetic"}, "games": 4}],
+        "all_maps": {},
+    }
 
-    save_aggregate_cache(aggregates, fingerprint, cache_dir)
+    save_aggregate_cache(static_data, fingerprint, cache_dir)
 
-    assert load_aggregate_cache(fingerprint, cache_dir) == aggregates
+    assert load_aggregate_cache(fingerprint, cache_dir) == static_data
     original = source.stat()
     os.utime(source, ns=(original.st_atime_ns, original.st_mtime_ns + 1_000_000))
     changed = aggregate_fingerprint([source], {"team": "Synthetic"})
