@@ -327,6 +327,14 @@ def aggregate_team_map(
     team_side_rounds = Counter(
         side for game_id, _, side in team_rounds.get(team_id, []) if game_id in team_game_ids
     )
+    team_side_round_types: dict[str, Counter[str]] = defaultdict(Counter)
+    for (game_id, _, current_team_id), (side, round_type) in round_context.items():
+        if (
+            current_team_id == team_id
+            and game_id in team_game_ids
+            and round_type in {"pistol", "eco", "half", "full"}
+        ):
+            team_side_round_types[side][round_type] += 1
     bounds = next(
         (
             parsed
@@ -345,6 +353,20 @@ def aggregate_team_map(
         round_context,
         team_id,
         team_side_rounds,
+        team_side_round_types,
+    )
+    pistol_habits = utility_habits(
+        all_map_records["ability_casts"],
+        casts_by_series,
+        game_to_series,
+        roster_by_player,
+        player_names,
+        round_context,
+        team_id,
+        team_side_rounds,
+        team_side_round_types,
+        minimum_rounds=3,
+        round_type_filter="pistol",
     )
     operator = operator_profile(
         all_map_records["kills"],
@@ -373,6 +395,9 @@ def aggregate_team_map(
             side: {
                 "rounds": team_side_rounds.get(side, 0),
                 "habits": [habit for habit in habits if habit["side"] == side],
+                "pistol_habits": [
+                    habit for habit in pistol_habits if habit["side"] == side
+                ],
                 "operator": operator[side],
                 "site_hits": site_hits.get(side, []),
             }

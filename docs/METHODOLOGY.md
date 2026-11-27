@@ -10,6 +10,8 @@ Pistol rounds are rounds 1 and 13. For other rounds, the team's average player l
 
 Ability casts are considered from 0 through 30 seconds after barrier drop. The cast event is joined to its supplement by GRID event ID; only records with `quality == "ok"` and a nonzero view direction are used. Casts are grouped by side, agent and ability, then spatially clustered when cast origins are within 500 cm and aim directions are within 30 degrees. A spatial cluster is split when consecutive cast times differ by more than four seconds. A habit needs casts in at least five distinct rounds; its frequency uses rounds containing the habit over completed rounds played on that side. The position is the mean cast origin, aim is the normalized mean view direction, and timing is the interpolated first quartile, median and third quartile. Habits under 20% are marked occasional.
 
+Each habit also records its `k`/`n` for pistol, eco, half-buy and full-buy rounds: rounds containing the habit over completed rounds of that type played on the same side. Pistol habits are clustered from pistol casts alone and need casts in at least three distinct rounds; their rates use the team's pistol-round denominator on that side. This lower minimum reflects the two pistol rounds in each game.
+
 Percentages use a two-sided 90% Wilson score interval (z = 1.645). Samples with fewer than eight trials are marked thin. Counts are kept with the rates so percentages can be read in context.
 
 ## Operator profile

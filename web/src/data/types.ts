@@ -1,5 +1,7 @@
 export type Side = 'attack' | 'defense'
 export type View = 'utility' | 'operator' | 'sites'
+export type RoundType = 'pistol' | 'eco' | 'half' | 'full'
+export type RoundFilter = 'all' | RoundType
 
 export interface RateFields {
   count: number
@@ -66,6 +68,14 @@ export interface HabitPlayer {
   casts: number
 }
 
+export interface HabitRoundCount {
+  k: number
+  n: number
+  percentage: number
+  wilson_90: [number, number]
+  thin_sample: boolean
+}
+
 export interface Habit {
   side: Side
   agent: string
@@ -80,6 +90,7 @@ export interface Habit {
   wilson_90: [number, number]
   thin_sample: boolean
   occasional: boolean
+  round_type_counts?: Record<RoundType, HabitRoundCount>
   timing: { q1: number; median: number; q3: number }
   players: HabitPlayer[]
 }
@@ -155,6 +166,7 @@ export interface SiteRoundType {
 export interface SideSummary {
   rounds: number
   habits: Habit[]
+  pistol_habits?: Habit[]
   operator: OperatorProfile
   site_hits: SiteRoundType[]
 }

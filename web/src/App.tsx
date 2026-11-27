@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BoardRail } from './components/BoardRail'
 import { loadIndex, loadMap, loadTeamAll, loadTeamMap } from './data/loader'
-import type { DataIndex, MatchupData, Side, TeamIndexEntry, View } from './data/types'
+import type { DataIndex, MatchupData, RoundFilter, Side, TeamIndexEntry, View } from './data/types'
 import { countLabel, displayName, sortHabits } from './data/format'
+import { getPageState } from './data/pageState'
+import { habitsForFilter } from './data/rounds'
 import { BoardMap } from './map/BoardMap'
 
 interface Selection {
@@ -10,19 +12,30 @@ interface Selection {
   mapSlug: string
   side: Side
   view: View
+  rounds: RoundFilter
 }
 
 const validViews: View[] = ['utility', 'operator', 'sites']
+const validRoundFilters: RoundFilter[] = ['all', 'pistol', 'eco', 'half', 'full']
+const roundFilterOptions: Array<{ id: RoundFilter; label: string }> = [
+  { id: 'all', label: 'All rounds' },
+  { id: 'pistol', label: 'Pistol' },
+  { id: 'eco', label: 'Eco' },
+  { id: 'half', label: 'Half buy' },
+  { id: 'full', label: 'Full buy' },
+]
 
 function readSelection(): Selection {
   const query = new URLSearchParams(window.location.search)
   const side = query.get('side') === 'defense' ? 'defense' : 'attack'
   const rawView = query.get('view') as View | null
+  const rawRounds = query.get('rounds') as RoundFilter | null
   return {
     teamSlug: query.get('team') || 'cloud9',
     mapSlug: query.get('map') || '',
     side,
     view: rawView && validViews.includes(rawView) ? rawView : 'utility',
+    rounds: rawRounds && validRoundFilters.includes(rawRounds) ? rawRounds : 'all',
   }
 }
 
@@ -32,6 +45,7 @@ function selectionUrl(selection: Selection, includeView = true): string {
     query.set('side', selection.side)
     query.set('view', selection.view)
   }
+  if (selection.rounds !== 'all') query.set('rounds', selection.rounds)
   return `${window.location.pathname}?${query.toString()}`
 }
 
@@ -182,9 +196,12 @@ export function App() {
 
   const changeSide = (side: Side) => updateSelection({ ...selection, side })
   const changeView = (view: View) => updateSelection({ ...selection, view })
+  const changeRoundFilter = (rounds: RoundFilter) => updateSelection({ ...selection, rounds })
 
   const goToSheet = () => {
-    window.history.pushState(null, '', `/sheet?${new URLSearchParams({ team: selection.teamSlug, map: selection.mapSlug })}`)
+    const query = new URLSearchParams({ team: selection.teamSlug, map: selection.mapSlug })
+    if (selection.rounds !== 'all') query.set('rounds', selection.rounds)
+    window.history.pushState(null, '', `/sheet?${query.toString()}`)
     setRoute('/sheet')
     setSelectedHabit(null)
   }
@@ -196,13 +213,37 @@ export function App() {
       side: selection.side,
       view: selection.view,
     })
+    if (selection.rounds !== 'all') query.set('rounds', selection.rounds)
     window.history.pushState(null, '', `/?${query.toString()}`)
     setRoute('/')
   }
 
   const currentMapName = mapDisplayName(index, selection.mapSlug)
+  const pageState = getPageState({
+    indexLoaded: Boolean(index),
+    selectionResolved: resolved,
+    isLoading,
+    error,
+    missingMap,
+    hasMatchup: Boolean(matchup),
+  })
+  const headerIsLoading = !index || !resolved || isLoading
   const header = (
     <header className="page-header">
+      {headerIsLoading ? (
+        <>
+          <div className="title-block header-placeholder" aria-hidden="true">
+            <span className="header-placeholder-title" />
+            <span className="header-placeholder-meta" />
+          </div>
+          <div className="header-controls header-placeholder-controls" aria-hidden="true">
+            <span className="header-placeholder-map" />
+            <span className="header-placeholder-side" />
+            <span className="header-placeholder-print" />
+          </div>
+        </>
+      ) : (
+        <>
       <div className="title-block">
         <div className="team-picker-wrap">
           <button
@@ -272,6 +313,8 @@ export function App() {
           <button className="print-button" type="button" onClick={goToSheet}>Print sheet</button>
         )}
       </div>
+        </>
+      )}
     </header>
   )
   const sheetToolbar = (
@@ -281,18 +324,22 @@ export function App() {
     </div>
   )
 
-  if (error) {
-    return <main className="app-shell">{route === '/sheet' ? sheetToolbar : header}<section className="state-panel"><p>{error}</p><button className="plain-button" type="button" onClick={() => window.location.reload()}>Try again</button></section></main>
+  if (pageState === 'error') {
+    return <main className="app-shell">{route === '/sheet' ? sheetToolbar : header}<section className="state-panel"><p>{error ?? 'Scouting data could not be loaded.'}</p><button className="plain-button" type="button" onClick={() => window.location.reload()}>Try again</button></section></main>
   }
 
-  if (!index || !resolved || isLoading) {
+  if (pageState === 'loading') {
     return <main className="app-shell">{route === '/sheet' ? sheetToolbar : header}<p className="loading-state" role="status">Loading scouting data…</p></main>
   }
 
-  if (missingMap || !matchup) {
+  if (pageState === 'missing') {
     const emptyText = `No games on ${currentMapName} for ${team?.name ?? selection.teamSlug} in this data. Pick another map.`
     if (route === '/sheet') return <main className="app-shell sheet-page">{sheetToolbar}<section className="state-panel"><p>{emptyText}</p></section></main>
     return <main className="app-shell">{header}<section className="state-panel" role="status"><p>{emptyText}</p></section><Footer /></main>
+  }
+
+  if (!matchup) {
+    return <main className="app-shell">{header}<section className="state-panel"><p>Scouting data could not be loaded.</p><button className="plain-button" type="button" onClick={() => window.location.reload()}>Try again</button></section></main>
   }
 
   if (route === '/sheet') {
@@ -306,11 +353,29 @@ export function App() {
   }
 
   const summary = matchup.teamMap.sides[selection.side]
-  const habits = sortHabits(summary.habits)
+  const habits = habitsForFilter(
+    summary.habits,
+    summary.pistol_habits ?? [],
+    selection.rounds,
+  )
 
   return (
     <main className={`app-shell side-${selection.side}`}>
       {header}
+      {selection.view === 'utility' && (
+        <div className="round-filter" role="group" aria-label="Utility round type">
+          {roundFilterOptions.map(option => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={selection.rounds === option.id}
+              onClick={() => changeRoundFilter(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
       <section className="board-layout" aria-label={`${team?.name} on ${matchup.map.name}`}>
         <div className="map-column">
           <BoardMap
@@ -336,6 +401,7 @@ export function App() {
           mapName={displayName(matchup.map.name)}
           scopeKey={`${selection.teamSlug}:${selection.mapSlug}`}
           view={selection.view}
+          roundFilter={selection.rounds}
           selectedHabit={selectedHabit}
           hoveredHabit={hoveredHabit}
           onViewChange={changeView}
@@ -366,6 +432,7 @@ function PrintSheet({ data }: { data: MatchupData }) {
 function SheetSide({ data, side }: { data: MatchupData; side: Side }) {
   const summary = data.teamMap.sides[side]
   const habits = sortHabits(summary.habits).slice(0, 5)
+  const pistolHabits = sortHabits(summary.pistol_habits ?? []).slice(0, 3)
   const roundTypeOrder = ['pistol', 'eco', 'half', 'full']
   const siteCategories = [...summary.site_hits]
     .sort((left, right) => roundTypeOrder.indexOf(left.round_type) - roundTypeOrder.indexOf(right.round_type))
@@ -395,6 +462,15 @@ function SheetSide({ data, side }: { data: MatchupData; side: Side }) {
           <td>{habit.timing.median.toFixed(1)} s median</td>
         </tr>)}</tbody>
       </table> : <p>No utility habits recorded.</p>}
+      <h3>Pistol rounds</h3>
+      {pistolHabits.length ? <table className="sheet-table sheet-pistol-table">
+        <thead><tr><th>Agent and ability</th><th>Rounds</th><th>Timing</th></tr></thead>
+        <tbody>{pistolHabits.map((habit, index) => <tr key={`${habit.agent}-${habit.ability}-${index}`}>
+          <td>{displayName(habit.agent)}, {displayName(habit.ability)}</td>
+          <td>{habit.rounds} of {countLabel(habit.n, 'pistol round')}</td>
+          <td>{habit.timing.median.toFixed(1)} s median</td>
+        </tr>)}</tbody>
+      </table> : <p>No pistol utility habits recorded.</p>}
       <h3>Operator</h3>
       {summary.operator.players.length ? <ul className="sheet-players">
         {summary.operator.players.slice(0, 5).map(player => (

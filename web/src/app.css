@@ -52,6 +52,15 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 }
 
 .title-block { min-width: 0; }
+.header-placeholder { display: flex; flex-direction: column; gap: 8px; }
+.header-placeholder-title, .header-placeholder-meta,
+.header-placeholder-controls > span { display: block; background: var(--rule); }
+.header-placeholder-title { width: min(320px, 58vw); height: 44px; }
+.header-placeholder-meta { width: min(200px, 40vw); height: 20px; }
+.header-placeholder-controls > span { height: 40px; }
+.header-placeholder-map { width: 126px; }
+.header-placeholder-side { width: 148px; }
+.header-placeholder-print { width: 120px; }
 .team-picker-wrap { position: relative; width: fit-content; max-width: 100%; }
 
 .team-title {
@@ -98,6 +107,10 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .side-control { display: inline-flex; border: 1px solid var(--rule); border-radius: 2px; padding: 2px; background: var(--paper); }
 .side-control button { border: 0; border-radius: 1px; padding: 7px 10px; background: transparent; font-weight: 600; }
 .side-control button[aria-pressed='true'] { background: var(--side-ink); color: white; }
+
+.round-filter { display: flex; align-items: center; gap: 4px; margin: -4px 0 16px; overflow-x: auto; }
+.round-filter button { flex: 0 0 auto; border: 1px solid transparent; border-radius: 2px; padding: 6px 10px; background: transparent; color: #43515E; font-size: 13px; font-weight: 600; }
+.round-filter button[aria-pressed='true'] { border-color: var(--rule); background: var(--paper); color: var(--side-ink); }
 
 .team-picker {
   position: absolute;
@@ -224,6 +237,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 @media (max-width: 600px) {
   .app-shell { padding: 18px 16px 16px; }
   .page-header { display: grid; gap: 16px; }
+  .header-placeholder-controls { justify-content: flex-start; gap: 8px; }
+  .header-placeholder-map { flex: 1 1 100%; width: 100%; }
   .team-title { font-size: 34px; }
   .header-controls { justify-content: flex-start; gap: 8px; }
   .map-control { flex: 1 1 100%; }
@@ -248,13 +263,13 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .sheet-heading { margin-bottom: 1mm; }
   .sheet-heading h1 { font-size: 16pt; }
   .sheet-sides { grid-template-columns: 1fr 1fr; gap: 7mm; }
-  .sheet-side { break-inside: avoid; line-height: 1.2; }
+  .sheet-side { break-inside: avoid; line-height: 1.1; }
   .sheet-side > h2 { margin: 0 0 1mm; padding-bottom: 0.5mm; font-size: 11pt; }
   .sheet-map .map-frame { width: 90mm; height: 90mm; flex-basis: 90mm; }
-  .sheet-map .map-caption { font-size: 8pt; }
+  .sheet-map .map-caption { font-size: 7pt; }
   .sheet-side > h3 { margin: 1mm 0 0; font-size: 9pt; line-height: 1.1; }
-  .sheet-table { font-size: 7pt; }
-  .sheet-table th, .sheet-table td { padding: 0.6mm 1mm; line-height: 1.1; }
-  .sheet-players, .sheet-side > p { font-size: 7pt; }
+  .sheet-table { font-size: 6.5pt; }
+  .sheet-table th, .sheet-table td { padding: 0.3mm 0.7mm; line-height: 1.05; }
+  .sheet-players, .sheet-side > p { font-size: 6.5pt; }
   .sheet-table, .sheet-players { break-inside: avoid; }
 }

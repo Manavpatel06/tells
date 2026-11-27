@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { countLabel, displayName, formatOperatorShare, formatTiming, habitSentence, siteRate, sortHabits, sortOperatorPlayers } from '../data/format'
-import type { AllMapOperatorPlayer, AllMapOperatorSide, Habit, OperatorPlayer, Side, SideSummary, SiteRoundType, View } from '../data/types'
+import { countLabel, displayName, formatOperatorShare, formatTiming, siteRate, sortOperatorPlayers } from '../data/format'
+import { formatHabitFrequency, habitRoundRate, habitSentenceForFilter, habitsForFilter } from '../data/rounds'
+import type { AllMapOperatorPlayer, AllMapOperatorSide, Habit, OperatorPlayer, RoundFilter, Side, SideSummary, SiteRoundType, View } from '../data/types'
 import { habitId } from '../map/BoardMap'
 
 interface BoardRailProps {
@@ -11,6 +12,7 @@ interface BoardRailProps {
   mapName: string
   scopeKey: string
   view: View
+  roundFilter: RoundFilter
   selectedHabit: string | null
   hoveredHabit: string | null
   onViewChange: (view: View) => void
@@ -36,13 +38,14 @@ export function BoardRail({
   mapName,
   scopeKey,
   view,
+  roundFilter,
   selectedHabit,
   hoveredHabit,
   onViewChange,
   onSelectHabit,
   onHoverHabit,
 }: BoardRailProps) {
-  const habits = sortHabits(summary.habits)
+  const habits = habitsForFilter(summary.habits, summary.pistol_habits ?? [], roundFilter)
   const selectedIndex = habits.findIndex((habit, index) => habitId(habit, index) === selectedHabit)
   const selected = selectedIndex >= 0 ? habits[selectedIndex] : null
 
@@ -64,6 +67,8 @@ export function BoardRail({
       {view === 'utility' && (
         <UtilityPanel
           habits={habits}
+          side={side}
+          roundFilter={roundFilter}
           selectedHabit={selectedHabit}
           hoveredHabit={hoveredHabit}
           onSelectHabit={onSelectHabit}
@@ -81,7 +86,7 @@ export function BoardRail({
       )}
       {view === 'sites' && <SitesPanel siteHits={summary.site_hits} side={side} />}
       {selected && view === 'utility' && (
-        <HabitDetail habit={selected} side={side} onClose={() => onSelectHabit(null)} />
+        <HabitDetail habit={selected} side={side} roundFilter={roundFilter} onClose={() => onSelectHabit(null)} />
       )}
     </aside>
   )
@@ -89,13 +94,15 @@ export function BoardRail({
 
 interface UtilityPanelProps {
   habits: Habit[]
+  side: Side
+  roundFilter: RoundFilter
   selectedHabit: string | null
   hoveredHabit: string | null
   onSelectHabit: (id: string | null) => void
   onHoverHabit: (id: string | null) => void
 }
 
-function UtilityPanel({ habits, selectedHabit, hoveredHabit, onSelectHabit, onHoverHabit }: UtilityPanelProps) {
+function UtilityPanel({ habits, side, roundFilter, selectedHabit, hoveredHabit, onSelectHabit, onHoverHabit }: UtilityPanelProps) {
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   return (
@@ -109,12 +116,14 @@ function UtilityPanel({ habits, selectedHabit, hoveredHabit, onSelectHabit, onHo
           {habits.map((habit, index) => {
             const id = habitId(habit, index)
             const highlighted = id === selectedHabit || id === hoveredHabit
+            const rate = habitRoundRate(habit, roundFilter)
+            const occasional = rate.n > 0 && rate.k / rate.n < 0.2
             return (
               <li key={id}>
                 <button
                   ref={element => { rowRefs.current[index] = element }}
                   type="button"
-                  className={`habit-row${highlighted ? ' is-highlighted' : ''}${habit.occasional ? ' is-occasional' : ''}`}
+                  className={`habit-row${highlighted ? ' is-highlighted' : ''}${occasional ? ' is-occasional' : ''}`}
                   aria-pressed={id === selectedHabit}
                   onMouseEnter={() => onHoverHabit(id)}
                   onMouseLeave={() => onHoverHabit(null)}
@@ -133,26 +142,27 @@ function UtilityPanel({ habits, selectedHabit, hoveredHabit, onSelectHabit, onHo
                   <span className="rank-number">{index + 1}</span>
                   <span className="habit-copy">
                     <span className="habit-title"><strong>{displayName(habit.agent)}</strong><span>{displayName(habit.ability)}</span></span>
-                    <span className="frequency-line">{habit.rounds} of {countLabel(habit.n, 'round')}, {Math.round(habit.percentage)}%</span>
+                    <span className="frequency-line">{formatHabitFrequency(habit, side, roundFilter)}</span>
                     <span className="frequency-track" aria-hidden="true">
-                      <span className="frequency-fill" style={{ width: `${Math.min(100, Math.max(0, habit.percentage))}%` }} />
-                      <span className="frequency-interval" style={{ left: `${habit.wilson_90[0]}%`, width: `${Math.max(0, habit.wilson_90[1] - habit.wilson_90[0])}%` }} />
+                      <span className="frequency-fill" style={{ width: `${Math.min(100, Math.max(0, rate.percentage))}%` }} />
+                      <span className="frequency-interval" style={{ left: `${rate.wilson_90[0]}%`, width: `${Math.max(0, rate.wilson_90[1] - rate.wilson_90[0])}%` }} />
                     </span>
                     <span className="timing-line">{formatTiming(habit)}</span>
-                    {habit.n < 8 && <span className="sample-flag">Thin sample, n={habit.n}</span>}
-                    {habit.occasional && <span className="sample-flag">Occasional</span>}
+                    {rate.thin_sample && <span className="sample-flag">Thin sample, n={rate.n}</span>}
+                    {occasional && <span className="sample-flag">Occasional</span>}
                   </span>
                 </button>
               </li>
             )
           })}
         </ol>
-      ) : <p className="empty-panel">No utility habits recorded for this side.</p>}
+      ) : <p className="empty-panel">No {roundFilter === 'all' ? 'utility' : `${roundFilter} utility`} habits recorded for this side.</p>}
     </section>
   )
 }
 
-function HabitDetail({ habit, side, onClose }: { habit: Habit; side: Side; onClose: () => void }) {
+function HabitDetail({ habit, side, roundFilter, onClose }: { habit: Habit; side: Side; roundFilter: RoundFilter; onClose: () => void }) {
+  const rate = habitRoundRate(habit, roundFilter)
   return (
     <section className="detail-drawer" aria-labelledby="detail-heading">
       <div className="detail-heading">
@@ -162,8 +172,8 @@ function HabitDetail({ habit, side, onClose }: { habit: Habit; side: Side; onClo
         </div>
         <button className="close-button" type="button" aria-label="Close habit details" onClick={onClose}>×</button>
       </div>
-      <p className="detail-sentence">{habitSentence(habit, side)}</p>
-      <p className="detail-interval">90% Wilson range: {habit.wilson_90[0]}–{habit.wilson_90[1]}%, {habit.rounds} of {countLabel(habit.n, 'round')}</p>
+      <p className="detail-sentence">{habitSentenceForFilter(habit, side, roundFilter)}</p>
+      <p className="detail-interval">90% Wilson range: {rate.wilson_90[0]}–{rate.wilson_90[1]}%, {formatHabitFrequency(habit, side, roundFilter)}</p>
       <p className="detail-cast-label">Cast by</p>
       <ul className="cast-list">
         {habit.players.map(player => <li key={player.name}><span>{player.name}</span><span>{countLabel(player.casts, 'cast')}</span></li>)}

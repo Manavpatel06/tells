@@ -156,11 +156,92 @@ def test_utility_habits_split_spatial_clusters_on_time_gaps() -> None:
         round_context,
         "team-a",
         {"attack": len(times)},
+        {"attack": {"pistol": len(times)}},
     )
 
     assert len(habits) == 2
     assert [habit["rounds"] for habit in habits] == [9, 5]
     assert [habit["timing"]["median"] for habit in habits] == [4.3, 10.2]
+
+
+def test_utility_habits_count_round_types_and_cluster_pistols_separately() -> None:
+    casts = []
+    casts_by_series = {"series-1": {}}
+    rosters = {}
+    round_context = {}
+    game_to_series = {}
+    round_type_rounds = {"attack": {"pistol": 4, "eco": 4, "half": 2, "full": 1}}
+    seen_by_type = {"pistol": 0, "eco": 0, "half": 0, "full": 0}
+    type_rounds = [
+        ("pistol", 3),
+        ("pistol", 3),
+        ("pistol", 3),
+        ("eco", 3),
+        ("eco", 3),
+        ("eco", 3),
+        ("half", 2),
+        ("half", 2),
+        ("full", 1),
+    ]
+    for game_number, (round_type, cast_count) in enumerate(type_rounds, 1):
+        seen_by_type[round_type] += 1
+        game_id = f"game-{game_number}"
+        game_to_series[game_id] = "series-1"
+        rosters[(game_id, "player-a")] = {
+            "team_id": "team-a",
+            "character_name": "Omen",
+        }
+        round_context[(game_id, 1, "team-a")] = ("attack", round_type)
+        if seen_by_type[round_type] <= cast_count:
+            event_id = f"cast-{game_number}"
+            casts.append(
+                {
+                    "game_id": game_id,
+                    "round_no": 1,
+                    "t": 1.0,
+                    "player_id": "player-a",
+                    "team_id": "team-a",
+                    "side": "attack",
+                    "ability": "Dark Cover",
+                    "event_id": event_id,
+                }
+            )
+            casts_by_series["series-1"][event_id] = CastGeo(100, 200, 0, 1, 0, 0, "ok")
+
+    habits = utility_habits(
+        casts,
+        casts_by_series,
+        game_to_series,
+        rosters,
+        {"player-a": "Player A"},
+        round_context,
+        "team-a",
+        {"attack": 11},
+        round_type_rounds,
+    )
+    pistol_habits = utility_habits(
+        casts,
+        casts_by_series,
+        game_to_series,
+        rosters,
+        {"player-a": "Player A"},
+        round_context,
+        "team-a",
+        {"attack": 11},
+        round_type_rounds,
+        minimum_rounds=3,
+        round_type_filter="pistol",
+    )
+
+    assert len(habits) == 1
+    assert habits[0]["round_type_counts"] == {
+        "pistol": {"k": 3, "n": 4, "percentage": 75.0, "wilson_90": [35.6, 94.2], "thin_sample": True},
+        "eco": {"k": 3, "n": 4, "percentage": 75.0, "wilson_90": [35.6, 94.2], "thin_sample": True},
+        "half": {"k": 2, "n": 2, "percentage": 100.0, "wilson_90": [42.5, 100.0], "thin_sample": True},
+        "full": {"k": 1, "n": 1, "percentage": 100.0, "wilson_90": [27.0, 100.0], "thin_sample": True},
+    }
+    assert len(pistol_habits) == 1
+    assert (pistol_habits[0]["rounds"], pistol_habits[0]["n"]) == (3, 4)
 
 
 def _synthetic_aggregate_inputs() -> tuple[
@@ -296,6 +377,10 @@ def test_aggregate_team_map_and_static_json(tmp_path) -> None:
     assert aggregate["sides"]["attack"]["rounds"] == 12
     assert aggregate["sides"]["attack"]["habits"][0]["rounds"] == 5
     assert aggregate["sides"]["attack"]["habits"][0]["n"] == 12
+    assert aggregate["sides"]["attack"]["habits"][0]["round_type_counts"]["pistol"]["k"] == 3
+    assert aggregate["sides"]["attack"]["habits"][0]["round_type_counts"]["pistol"]["n"] == 4
+    assert aggregate["sides"]["attack"]["pistol_habits"][0]["rounds"] == 3
+    assert aggregate["sides"]["attack"]["pistol_habits"][0]["n"] == 4
     habit = aggregate["sides"]["attack"]["habits"][0]
     assert (habit["agent"], habit["ability"], habit["timing"]["median"]) == (
         "Omen",

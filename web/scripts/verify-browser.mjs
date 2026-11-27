@@ -25,7 +25,17 @@ async function waitForBoardDraw() {
 }
 
 try {
+  await page.route('**/data/index.json', async route => {
+    await new Promise(resolve => setTimeout(resolve, 150))
+    await route.continue()
+  })
+  await page.route('**/data/teams/cloud9/**', async route => {
+    await new Promise(resolve => setTimeout(resolve, 150))
+    await route.continue()
+  })
   await page.goto(`${origin}/`)
+  await page.locator('.header-placeholder-title').waitFor()
+  assert.doesNotMatch(await page.locator('.page-header').innerText(), /Tells|No games/)
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
   const defaultSelection = await page.evaluate(async () => {
     const data = await fetch('/data/index.json').then(response => response.json())
@@ -49,6 +59,19 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Cloud9' }).count(), 1)
   assert.equal(await page.locator('.picker-chevron').innerText(), '')
   await page.screenshot({ path: '../docs/screenshots/cloud9-lotus-attack-utility.png', fullPage: true })
+
+  const roundFilters = page.getByRole('group', { name: 'Utility round type' })
+  await roundFilters.getByRole('button', { name: 'Pistol', exact: true }).click()
+  assert.equal(new URL(page.url()).searchParams.get('rounds'), 'pistol')
+  assert.equal(await roundFilters.getByRole('button', { name: 'Pistol', exact: true }).getAttribute('aria-pressed'), 'true')
+  await waitForBoardDraw()
+  assert.ok(await page.locator('.habit-row').count() > 0)
+  assert.match(await page.locator('.habit-row .frequency-line').first().innerText(), /^\d+ of \d+ attack pistols, \d+%$/)
+  await page.screenshot({ path: '../docs/screenshots/cloud9-lotus-attack-pistol.png', fullPage: true })
+  await roundFilters.getByRole('button', { name: 'Full buy', exact: true }).click()
+  assert.equal(new URL(page.url()).searchParams.get('rounds'), 'full')
+  await roundFilters.getByRole('button', { name: 'All rounds', exact: true }).click()
+  assert.equal(new URL(page.url()).searchParams.has('rounds'), false)
 
   await page.locator('.habit-row').first().click()
   await page.getByRole('heading', { name: 'Omen, Dark Cover' }).waitFor()
@@ -129,7 +152,7 @@ try {
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/')
   assert.deepEqual(pageErrors, [])
-  console.log('Browser checks passed: URL selections, habit detail/Escape, navigation, Operator scopes, 375px layout, and one-page A4/Letter sheets.')
+  console.log('Browser checks passed: URL selections, round-type filters, habit detail/Escape, navigation, Operator scopes, 375px layout, and one-page A4/Letter sheets.')
 } finally {
   await browser.close()
 }

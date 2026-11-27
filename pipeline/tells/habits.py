@@ -69,6 +69,9 @@ def utility_habits(
     round_context: Mapping[tuple[str, int, str], tuple[str, str]],
     team_id: str,
     side_rounds: Mapping[str, int],
+    round_type_rounds: Mapping[str, Mapping[str, int]] | None = None,
+    minimum_rounds: int = HABIT_MIN_ROUNDS,
+    round_type_filter: str | None = None,
 ) -> list[dict[str, Any]]:
     grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for cast in casts:
@@ -92,18 +95,20 @@ def utility_habits(
         )
         if current_team_id != team_id:
             continue
-        side = cast.get("side") or round_context.get(
-            (game_id, round_no, team_id), (None, "unknown")
-        )[0]
+        context = round_context.get((game_id, round_no, team_id))
+        if context is None:
+            continue
+        side = cast.get("side") or context[0]
         if not side:
+            continue
+        round_type = context[1]
+        if round_type_filter is not None and round_type != round_type_filter:
             continue
         series_id = game_to_series.get(game_id)
         geo = casts_by_series.get(series_id or "", {}).get(str(event_id))
         if geo is None or geo.quality.casefold() != "ok":
             continue
         if math.hypot(geo.view_x, geo.view_y) == 0:
-            continue
-        if (game_id, round_no, team_id) not in round_context:
             continue
         agent = str(
             _value(roster, "character_name", "agent", "characterName") or "Unknown agent"
@@ -120,6 +125,7 @@ def utility_habits(
                 "view_x": geo.view_x,
                 "view_y": geo.view_y,
                 "t": elapsed,
+                "round_type": round_type,
             }
         )
 
@@ -133,7 +139,7 @@ def utility_habits(
             for timed_component in split_timing_gaps(component, observations):
                 cluster = [observations[index] for index in timed_component]
                 rounds = {(item["game_id"], item["round_no"]) for item in cluster}
-                if len(rounds) < HABIT_MIN_ROUNDS:
+                if len(rounds) < minimum_rounds:
                     continue
                 times = [item["t"] for item in cluster]
                 mean_x = sum(item["x"] for item in cluster) / len(cluster)
@@ -148,7 +154,29 @@ def utility_habits(
                 )
                 aim_length = math.hypot(aim_x, aim_y) or 1
                 contributors = Counter(item["player"] for item in cluster)
-                rate = _rate(len(rounds), side_rounds.get(side, 0))
+                side_type_rounds = (round_type_rounds or {}).get(side, {})
+                round_type_counts: dict[str, dict[str, Any]] = {}
+                for round_type in ("pistol", "eco", "half", "full"):
+                    type_rounds = {
+                        (item["game_id"], item["round_no"])
+                        for item in cluster
+                        if item["round_type"] == round_type
+                    }
+                    type_rate = _rate(
+                        len(type_rounds), side_type_rounds.get(round_type, 0)
+                    )
+                    round_type_counts[round_type] = {
+                        "k": type_rate["count"],
+                        "n": type_rate["n"],
+                        "percentage": type_rate["percentage"],
+                        "wilson_90": type_rate["wilson_90"],
+                        "thin_sample": type_rate["thin_sample"],
+                    }
+                habit_round_count = len(rounds)
+                habit_rounds_n = side_rounds.get(side, 0)
+                if round_type_filter is not None:
+                    habit_rounds_n = side_type_rounds.get(round_type_filter, 0)
+                rate = _rate(habit_round_count, habit_rounds_n)
                 summaries.append(
                     {
                         "side": side,
@@ -163,6 +191,7 @@ def utility_habits(
                         "percentage": rate["percentage"],
                         "wilson_90": rate["wilson_90"],
                         "thin_sample": rate["thin_sample"],
+                        "round_type_counts": round_type_counts,
                         "occasional": bool(
                             rate["n"] and rate["count"] / rate["n"] < OCCASIONAL_THRESHOLD
                         ),
