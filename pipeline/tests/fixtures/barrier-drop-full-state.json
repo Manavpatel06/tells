@@ -1,0 +1,73 @@
+[
+  {
+    "events": [
+      {
+        "type": "series-started-game",
+        "target": {"type": "game", "id": "game-current"}
+      },
+      {
+        "type": "game-started-round",
+        "actor": {"type": "game", "id": "game-current"},
+        "target": {"state": {"sequenceNumber": 2}}
+      }
+    ]
+  },
+  {
+    "occurredAt": "2025-01-01T00:00:10Z",
+    "events": [
+      {
+        "type": "round-ended-freezetime",
+        "actor": {"state": {"gameId": "game-current"}},
+        "includesFullState": true,
+        "seriesState": {
+          "games": [
+            {
+              "id": "game-other",
+              "teams": [
+                {"id": "other-a", "side": "defender", "players": [{"loadoutValue": 9000}]},
+                {"id": "other-b", "side": "attacker", "players": [{"loadoutValue": 9000}]}
+              ]
+            },
+            {
+              "id": "game-current",
+              "teams": [
+                {"id": "team-a", "side": "attacker", "players": [{"loadoutValue": 4500}, {"loadoutValue": 4500}]},
+                {"id": "team-b", "side": "defender", "players": [{"loadoutValue": 5000}, {"loadoutValue": 5000}]}
+              ]
+            }
+          ]
+        },
+        "seriesStateDelta": {
+          "games": [
+            {
+              "id": "game-current",
+              "teams": [
+                {"id": "team-a", "side": "defender", "players": [{"loadoutValue": 1000}, {"loadoutValue": 1000}]},
+                {"id": "team-b", "side": "attacker", "players": [{"loadoutValue": 1000}, {"loadoutValue": 1000}]}
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "events": [
+      {
+        "type": "player-killed-player",
+        "actor": {
+          "id": "player-a",
+          "state": {"teamId": "team-a", "side": "defender", "loadoutValue": 100}
+        },
+        "target": {
+          "id": "player-b",
+          "state": {"teamId": "team-b", "side": "attacker", "loadoutValue": 100}
+        }
+      },
+      {
+        "type": "team-won-round",
+        "actor": {"type": "team", "id": "team-a"}
+      }
+    ]
+  }
+]

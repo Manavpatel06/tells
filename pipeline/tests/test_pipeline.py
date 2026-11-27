@@ -64,6 +64,74 @@ def test_timeline_extracts_records_and_averages_loadouts() -> None:
     assert ends[0].winner_team_id == "team-a"
 
 
+def test_timeline_prefers_barrier_full_state_over_delta_and_later_participants() -> None:
+    fixture = json.loads(
+        (FIXTURES / "barrier-drop-full-state.json").read_text(encoding="utf-8")
+    )
+
+    starts = [record for record in timeline(fixture) if isinstance(record, RoundStart)]
+
+    assert len(starts) == 1
+    assert starts[0].team_sides == {"team-a": "attack", "team-b": "defense"}
+    assert starts[0].team_loadout == {"team-a": 4500.0, "team-b": 5000.0}
+
+
+def test_timeline_resolves_game_ids_from_series_state_and_pointer() -> None:
+    fixture = json.loads(
+        (FIXTURES / "game-id-regression.json").read_text(encoding="utf-8")
+    )
+
+    fallback_records = list(timeline(fixture["full_state_fallback"]))
+    fallback_starts = [record for record in fallback_records if isinstance(record, RoundStart)]
+    assert len(fallback_starts) == 1
+    assert fallback_starts[0].game_id == "map-2"
+    assert fallback_starts[0].barrier_drop_at == "2025-01-01T00:00:10Z"
+
+    pointer_records = list(timeline(fixture["nested_team_game_id"]))
+    round_ends = [record for record in pointer_records if isinstance(record, RoundEnd)]
+    assert len(round_ends) == 1
+    assert round_ends[0].game_id == "map-2"
+    assert round_ends[0].winner_team_id == "team-a"
+
+
+def test_timeline_falls_back_to_barrier_participants_without_state_snapshot() -> None:
+    envelopes = [
+        {
+            "events": [
+                {
+                    "type": "series-started-game",
+                    "target": {"type": "game", "id": "game-x"},
+                },
+                {
+                    "type": "game-started-round",
+                    "actor": {"type": "game", "id": "game-x"},
+                    "target": {"state": {"sequenceNumber": 2}},
+                },
+            ]
+        },
+        {
+            "events": [
+                {
+                    "type": "round-ended-freezetime",
+                    "actor": {
+                        "id": "player-a",
+                        "state": {"teamId": "team-a", "side": "attacker", "loadoutValue": 2500},
+                    },
+                    "target": {
+                        "id": "player-b",
+                        "state": {"teamId": "team-b", "side": "defender", "loadoutValue": 4100},
+                    },
+                }
+            ]
+        },
+    ]
+
+    starts = [record for record in timeline(envelopes) if isinstance(record, RoundStart)]
+
+    assert starts[0].team_sides == {"team-a": "attack", "team-b": "defense"}
+    assert starts[0].team_loadout == {"team-a": 2500.0, "team-b": 4100.0}
+
+
 def test_timeline_drops_round_and_game_rollbacks() -> None:
     records = list(timeline(_fixture_envelopes()))
     assert {record.game_id for record in records} == {"game-1"}
@@ -401,6 +469,7 @@ def test_cache_build_and_skip_when_cache_is_newer(tmp_path: Path, monkeypatch: p
 
     first = cache.build_series_cache("10", data_dir, tmp_path / "cache")
     assert first["series_id"] == "10"
+    assert cache._CACHE_VERSION == 7
     assert first["cache_version"] == cache._CACHE_VERSION
     assert (tmp_path / "cache" / "series" / "10.json").exists()
     assert len(first["round_starts"]) == 1
@@ -472,6 +541,73 @@ def test_check_cli_reports_zero_mismatches(
 
     assert cli.main(["check", "--event", "VCT Americas - Stage 2 2025"]) == 0
     assert capsys.readouterr().out == "checked 1 series and 1 games; 0 mismatches\n"
+
+
+def test_check_diagnose_reports_completed_round_types_per_side_and_summary(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        cli,
+        "load_series_index",
+        lambda: [{"series_id": "10", "event": "VCT Americas - Stage 2 2025"}],
+    )
+    monkeypatch.setattr(
+        cli,
+        "load_games",
+        lambda: [
+            {
+                "series_id": "10",
+                "game_id": "game-1",
+                "team1_id": "team-a",
+                "team2_id": "team-b",
+                "team1_score": "1",
+                "team2_score": "1",
+            }
+        ],
+    )
+    monkeypatch.setattr(cli, "load_rosters", lambda: [])
+    monkeypatch.setattr(
+        cli,
+        "build_series_cache",
+        lambda series_id: {
+            "round_starts": [
+                {
+                    "game_id": "game-1",
+                    "round_no": 1,
+                    "team_sides": {"team-a": "attack", "team-b": "defense"},
+                    "team_loadout": {},
+                },
+                {
+                    "game_id": "game-1",
+                    "round_no": 2,
+                    "team_sides": {"team-a": "attack", "team-b": "defense"},
+                    "team_loadout": {"team-a": 1500, "team-b": 4500},
+                },
+                {
+                    "game_id": "game-1",
+                    "round_no": 3,
+                    "team_sides": {"team-a": "attack", "team-b": "defense"},
+                    "team_loadout": {"team-a": 3000, "team-b": 3000},
+                },
+            ],
+            "round_ends": [
+                asdict(RoundEnd("game-1", 1, "team-a")),
+                asdict(RoundEnd("game-1", 2, "team-a")),
+            ],
+        },
+    )
+
+    assert cli.main(["check", "--event", "VCT Americas - Stage 2 2025", "--diagnose"]) == 0
+    assert capsys.readouterr().out == (
+        "series 10: games=1 matched_games=1 starts=3 starts_with_sides=3 "
+        "matching_side_keys=6 side_labels={'attack': 3, 'defense': 3} round_ends=2 "
+        "round_types_attack={pistol=1,eco=1,half=0,full=0,unknown=0} "
+        "round_types_defense={pistol=1,eco=0,half=0,full=1,unknown=0}\n"
+        "round types across 1 series: "
+        "attack={pistol=1,eco=1,half=0,full=0,unknown=0} "
+        "defense={pistol=1,eco=0,half=0,full=1,unknown=0}\n"
+        "checked 1 series and 1 games; 0 mismatches\n"
+    )
 
 
 def test_build_cli_filters_coverage_and_writes_aggregates(

@@ -2,7 +2,7 @@
 
 ## Rounds and timing
 
-The pipeline uses valid VAL games (`session_valid == true`) from VCT Americas, Masters and Game Changers NA. It streams GRID event feeds and builds a round timeline from round-start, freezetime-end, round-end, ability, kill and plant events. Rolled-back rounds are discarded; summaries use completed rounds. The `round-ended-freezetime` event marks barrier drop (t = 0), and event times are reported as seconds after it. Team side and loadout are read from the round state and participant states.
+The pipeline uses valid VAL games (`session_valid == true`) from VCT Americas, Masters and Game Changers NA. It streams GRID event feeds and builds a round timeline from round-start, freezetime-end, round-end, ability, kill and plant events. Rolled-back rounds are discarded; summaries use completed rounds. The `round-ended-freezetime` event marks barrier drop (t = 0), and event times are reported as seconds after it. Team sides and player loadouts come from that event's full series state, falling back to its delta and then participant states when the state is missing.
 
 Pistol rounds are rounds 1 and 13. For other rounds, the team's average player loadout value at barrier drop determines the type: below 2,000 is eco, 3,900 or higher is full buy, and values between those thresholds are half buy. Missing loadout values are unknown.
 

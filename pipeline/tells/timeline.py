@@ -76,15 +76,6 @@ def _normalize_side(side: str) -> str:
     return {"attacker": "attack", "defender": "defense"}.get(normalized, normalized)
 
 
-def _nested_game_id(container: Mapping[str, Any]) -> str | None:
-    for key in ("game", "gameState"):
-        game = _mapping(container.get(key))
-        game_id = _as_id(game.get("id") or game.get("gameId"))
-        if game_id is not None:
-            return game_id
-    return _as_id(container.get("gameId"))
-
-
 def _games_from_state(state: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     games = state.get("games")
     if isinstance(games, Mapping):
@@ -95,13 +86,11 @@ def _games_from_state(state: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 def _game_id(event: Mapping[str, Any], current_game_id: str | None) -> str | None:
-    for state_key in ("seriesStateDelta", "seriesState"):
-        state = _mapping(event.get(state_key))
-        games = _games_from_state(state)
-        if games:
-            candidate = _as_id(games[0].get("id") or games[0].get("gameId"))
-            if candidate is not None:
-                return candidate
+    delta_games = _games_from_state(_mapping(event.get("seriesStateDelta")))
+    if delta_games:
+        game_id = _as_id(delta_games[0].get("id") or delta_games[0].get("gameId"))
+        if game_id is not None:
+            return game_id
 
     for participant_key in ("actor", "target"):
         participant = _mapping(event.get(participant_key))
@@ -110,12 +99,18 @@ def _game_id(event: Mapping[str, Any], current_game_id: str | None) -> str | Non
             game_id = _as_id(participant.get("id"))
             if game_id is not None:
                 return game_id
-        for state_key in ("state", "stateDelta"):
-            state = _mapping(participant.get(state_key))
-            game_id = _nested_game_id(state)
+    if current_game_id is not None:
+        return current_game_id
+
+    games = _games_from_state(_mapping(event.get("seriesState")))
+    for game in games:
+        if game.get("started") and not game.get("finished"):
+            game_id = _as_id(game.get("id") or game.get("gameId"))
             if game_id is not None:
                 return game_id
-    return current_game_id
+    if games:
+        return _as_id(games[-1].get("id") or games[-1].get("gameId"))
+    return None
 
 
 def _round_no(event: Mapping[str, Any], current_round: int | None) -> int | None:
@@ -205,7 +200,7 @@ def _participant_loadout(participant: Mapping[str, Any]) -> float | None:
 
 
 def _first_game_snapshot(event: Mapping[str, Any], game_id: str) -> Mapping[str, Any]:
-    for state_key in ("seriesStateDelta", "seriesState"):
+    for state_key in ("seriesState", "seriesStateDelta"):
         games = _games_from_state(_mapping(event.get(state_key)))
         for game in games:
             if _as_id(game.get("id") or game.get("gameId")) == game_id:
@@ -266,20 +261,20 @@ def _team_details(event: Mapping[str, Any], game_id: str) -> tuple[dict[str, str
             except (TypeError, ValueError):
                 pass
 
-    participant_loadouts: dict[str, list[float]] = {}
-    for participant_key in ("actor", "target"):
-        participant = _mapping(event.get(participant_key))
-        team_id = _team_id(participant)
-        if team_id is None:
-            continue
-        side = _participant_side(participant)
-        if side is not None:
-            sides[team_id] = side
-        loadout = _participant_loadout(participant)
-        if loadout is not None:
-            participant_loadouts.setdefault(team_id, []).append(loadout)
-    for team_id, values in participant_loadouts.items():
-        if team_id not in loadouts:
+    if not game:
+        participant_loadouts: dict[str, list[float]] = {}
+        for participant_key in ("actor", "target"):
+            participant = _mapping(event.get(participant_key))
+            team_id = _team_id(participant)
+            if team_id is None:
+                continue
+            side = _participant_side(participant)
+            if side is not None:
+                sides[team_id] = side
+            loadout = _participant_loadout(participant)
+            if loadout is not None:
+                participant_loadouts.setdefault(team_id, []).append(loadout)
+        for team_id, values in participant_loadouts.items():
             loadouts[team_id] = sum(values) / len(values)
     return sides, loadouts
 
@@ -435,12 +430,17 @@ def timeline(envelopes: Iterable[Mapping[str, Any]]) -> Iterator[TimelineRecord]
                 team_sides, team_loadout = _team_details(event, game_id)
                 start_index = start_indices.get(attempt_id) if attempt_id is not None else None
                 if start_index is not None:
+                    start = records[start_index]
+                    merged_sides = dict(start.team_sides)
+                    merged_sides.update(team_sides)
+                    merged_loadout = dict(start.team_loadout)
+                    merged_loadout.update(team_loadout)
                     records[start_index] = RoundStart(
                         game_id,
                         round_no,
                         barrier_drop_at,
-                        team_sides or records[start_index].team_sides,
-                        team_loadout or records[start_index].team_loadout,
+                        merged_sides,
+                        merged_loadout,
                     )
                 continue
 
@@ -505,8 +505,8 @@ def timeline(envelopes: Iterable[Mapping[str, Any]]) -> Iterator[TimelineRecord]
 
     for index, (record, attempt_id) in enumerate(zip(records, record_attempts)):
         if isinstance(record, RoundStart) and attempt_id is not None:
-            sides = dict(record.team_sides)
-            sides.update(attempt_sides.get(attempt_id, {}))
+            sides = dict(attempt_sides.get(attempt_id, {}))
+            sides.update(record.team_sides)
             known_teams = game_team_ids.get(record.game_id, set())
             if len(known_teams) == 2 and len(sides) == 1:
                 team_id, side = next(iter(sides.items()))

@@ -1,7 +1,8 @@
 import argparse
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 from tells.aggregation_cache import aggregate_fingerprint, load_aggregate_cache, save_aggregate_cache
 from tells.aggregate import build_static_data, game_date_range, write_static_data
@@ -9,6 +10,7 @@ from tells.cache import build_series_cache
 from tells.config import PROJECT_ROOT, STL_DATA_DIR
 from tells.io import load_games, load_players, load_rosters, load_series_index, load_teams
 from tells.operator_profile import all_map_operator_profiles
+from tells.round_type import classify_round
 from tells.supplement import load_casts
 from tells.validation import round_score_mismatches
 
@@ -21,6 +23,51 @@ def _positive_int(value: str) -> int:
     if limit < 1:
         raise argparse.ArgumentTypeError("limit must be at least 1")
     return limit
+
+
+def _round_type_distribution(
+    round_starts: Sequence[Mapping[str, Any]],
+    round_ends: Sequence[Mapping[str, Any]],
+) -> dict[str, Counter[str]]:
+    completed_rounds: set[tuple[str, int]] = set()
+    for record in round_ends:
+        try:
+            completed_rounds.add((str(record["game_id"]), int(record["round_no"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+
+    counts = {"attack": Counter(), "defense": Counter()}
+    for start in round_starts:
+        try:
+            game_id = str(start["game_id"])
+            round_no = int(start["round_no"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (game_id, round_no) not in completed_rounds:
+            continue
+        sides = start.get("team_sides", {})
+        loadouts = start.get("team_loadout", {})
+        if not isinstance(sides, Mapping):
+            continue
+        if not isinstance(loadouts, Mapping):
+            loadouts = {}
+        for team_id, raw_side in sides.items():
+            side = str(raw_side).casefold()
+            side = {"attacker": "attack", "defender": "defense"}.get(side, side)
+            if side not in counts:
+                continue
+            try:
+                loadout = float(loadouts[str(team_id)])
+            except (KeyError, TypeError, ValueError):
+                loadout = None
+            counts[side][classify_round(round_no, loadout)] += 1
+    return counts
+
+
+def _format_round_type_counts(counts: Counter[str]) -> str:
+    types = ("pistol", "eco", "half", "full", "unknown")
+    values = ",".join(f"{round_type}={counts[round_type]}" for round_type in types)
+    return "{" + values + "}"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -64,6 +111,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     roster_teams[game_id].add(team_id)
         mismatch_count = 0
         checked_games = 0
+        round_type_totals = {"attack": Counter(), "defense": Counter()}
         for series in matching:
             series_id = series["series_id"]
             result = build_series_cache(series_id)
@@ -88,6 +136,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 matching_side_keys = 0
                 side_labels: Counter[str] = Counter()
+                round_types = _round_type_distribution(
+                    result.get("round_starts", []), result.get("round_ends", [])
+                )
+                for side, counts in round_types.items():
+                    round_type_totals[side].update(counts)
                 for start in result["round_starts"]:
                     if not isinstance(start, dict):
                         continue
@@ -125,7 +178,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     f"starts_with_sides={starts_with_sides} "
                     f"matching_side_keys={matching_side_keys} "
                     f"side_labels={dict(side_labels)} "
-                    f"round_ends={len(result['round_ends'])}"
+                    f"round_ends={len(result['round_ends'])} "
+                    f"round_types_attack={_format_round_type_counts(round_types['attack'])} "
+                    f"round_types_defense={_format_round_type_counts(round_types['defense'])}"
                 )
             for game_id, timeline_rounds, score_rounds in mismatches:
                 mismatch_count += 1
@@ -133,6 +188,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                     f"{series_id} game={game_id}: timeline={timeline_rounds} "
                     f"score={score_rounds}"
                 )
+        if args.diagnose:
+            print(
+                f"round types across {len(matching)} series: "
+                f"attack={_format_round_type_counts(round_type_totals['attack'])} "
+                f"defense={_format_round_type_counts(round_type_totals['defense'])}"
+            )
         print(
             f"checked {len(matching)} series and {checked_games} games; "
             f"{mismatch_count} mismatches"

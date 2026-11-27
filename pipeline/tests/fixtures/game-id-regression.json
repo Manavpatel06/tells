@@ -1,0 +1,52 @@
+{
+  "full_state_fallback": [
+    {
+      "events": [
+        {
+          "type": "game-started-round",
+          "actor": {"type": "game", "id": "map-2"},
+          "target": {"state": {"sequenceNumber": 1}}
+        }
+      ]
+    },
+    {
+      "occurredAt": "2025-01-01T00:00:10Z",
+      "events": [
+        {
+          "type": "round-ended-freezetime",
+          "includesFullState": true,
+          "seriesState": {
+            "games": [
+              {"id": "map-1", "started": true, "finished": true},
+              {"id": "map-2", "started": true, "finished": false}
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nested_team_game_id": [
+    {
+      "events": [
+        {"type": "series-started-game", "target": {"type": "game", "id": "map-2"}},
+        {
+          "type": "game-started-round",
+          "actor": {"type": "game", "id": "map-2"},
+          "target": {"state": {"sequenceNumber": 1}}
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "team-won-round",
+          "actor": {
+            "type": "team",
+            "id": "team-a",
+            "state": {"game": {"id": "team-a"}}
+          }
+        }
+      ]
+    }
+  ]
+}

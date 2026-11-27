@@ -8,7 +8,7 @@ from tells.config import CACHE_DIR, STL_DATA_DIR
 from tells.io import load_series_index, read_jsonl_zst
 from tells.timeline import AbilityCast, Kill, Plant, RoundEnd, RoundStart, timeline
 
-_CACHE_VERSION = 5
+_CACHE_VERSION = 7
 
 
 def _record_groups(records: list[Any]) -> dict[str, list[dict[str, Any]]]:
