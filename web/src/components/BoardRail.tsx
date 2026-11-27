@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { countLabel, displayName, formatOperatorShare, formatTiming, siteRate, sortOperatorPlayers } from '../data/format'
 import { formatHabitFrequency, habitRoundRate, habitSentenceForFilter, habitsForFilter } from '../data/rounds'
-import type { AllMapOperatorPlayer, AllMapOperatorSide, Habit, OperatorPlayer, RoundFilter, Side, SideSummary, SiteRoundType, View } from '../data/types'
+import type { AllMapOperatorPlayer, AllMapOperatorSide, Habit, OperatorPlayer, RoundFilter, RoundType, Side, SideSummary, SiteRoundType, View } from '../data/types'
 import { habitId } from '../map/BoardMap'
 
 interface BoardRailProps {
@@ -14,9 +14,12 @@ interface BoardRailProps {
   view: View
   roundFilter: RoundFilter
   selectedHabit: string | null
+  detailOpen: boolean
   hoveredHabit: string | null
   onViewChange: (view: View) => void
   onSelectHabit: (id: string | null) => void
+  onOpenHabit: (id: string) => void
+  onCloseHabitDetail: () => void
   onHoverHabit: (id: string | null) => void
 }
 
@@ -24,6 +27,12 @@ const views: Array<{ id: View; label: string }> = [
   { id: 'utility', label: 'Utility' },
   { id: 'operator', label: 'Operator' },
   { id: 'sites', label: 'Sites' },
+]
+const habitRoundTypes: Array<{ id: RoundType; label: string }> = [
+  { id: 'pistol', label: 'pistol' },
+  { id: 'eco', label: 'eco round' },
+  { id: 'half', label: 'half buy' },
+  { id: 'full', label: 'full buy' },
 ]
 
 function hasMapCounts(player: OperatorPlayer): player is AllMapOperatorPlayer {
@@ -40,9 +49,12 @@ export function BoardRail({
   view,
   roundFilter,
   selectedHabit,
+  detailOpen,
   hoveredHabit,
   onViewChange,
   onSelectHabit,
+  onOpenHabit,
+  onCloseHabitDetail,
   onHoverHabit,
 }: BoardRailProps) {
   const habits = habitsForFilter(summary.habits, summary.pistol_habits ?? [], roundFilter)
@@ -64,7 +76,9 @@ export function BoardRail({
           </button>
         ))}
       </nav>
-      {view === 'utility' && (
+      {view === 'utility' && selected && detailOpen ? (
+        <HabitDetail habit={selected} side={side} roundFilter={roundFilter} onBack={onCloseHabitDetail} />
+      ) : view === 'utility' && (
         <UtilityPanel
           habits={habits}
           side={side}
@@ -72,6 +86,7 @@ export function BoardRail({
           selectedHabit={selectedHabit}
           hoveredHabit={hoveredHabit}
           onSelectHabit={onSelectHabit}
+          onOpenHabit={onOpenHabit}
           onHoverHabit={onHoverHabit}
         />
       )}
@@ -85,9 +100,6 @@ export function BoardRail({
         />
       )}
       {view === 'sites' && <SitesPanel siteHits={summary.site_hits} side={side} />}
-      {selected && view === 'utility' && (
-        <HabitDetail habit={selected} side={side} roundFilter={roundFilter} onClose={() => onSelectHabit(null)} />
-      )}
     </aside>
   )
 }
@@ -99,11 +111,21 @@ interface UtilityPanelProps {
   selectedHabit: string | null
   hoveredHabit: string | null
   onSelectHabit: (id: string | null) => void
+  onOpenHabit: (id: string) => void
   onHoverHabit: (id: string | null) => void
 }
 
-function UtilityPanel({ habits, side, roundFilter, selectedHabit, hoveredHabit, onSelectHabit, onHoverHabit }: UtilityPanelProps) {
+function UtilityPanel({ habits, side, roundFilter, selectedHabit, hoveredHabit, onSelectHabit, onOpenHabit, onHoverHabit }: UtilityPanelProps) {
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([])
+
+  useEffect(() => {
+    if (!selectedHabit) return
+    const selectedIndex = habits.findIndex((habit, index) => habitId(habit, index) === selectedHabit)
+    const row = rowRefs.current[selectedIndex]
+    if (!row) return
+    row.scrollIntoView({ block: 'nearest' })
+    row.focus({ preventScroll: true })
+  }, [roundFilter, selectedHabit])
 
   return (
     <section className="rail-panel" aria-labelledby="utility-heading">
@@ -129,7 +151,7 @@ function UtilityPanel({ habits, side, roundFilter, selectedHabit, hoveredHabit, 
                   onMouseLeave={() => onHoverHabit(null)}
                   onFocus={() => onHoverHabit(id)}
                   onBlur={() => onHoverHabit(null)}
-                  onClick={() => onSelectHabit(id === selectedHabit ? null : id)}
+                  onClick={() => onOpenHabit(id)}
                   onKeyDown={event => {
                     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
                     event.preventDefault()
@@ -161,23 +183,39 @@ function UtilityPanel({ habits, side, roundFilter, selectedHabit, hoveredHabit, 
   )
 }
 
-function HabitDetail({ habit, side, roundFilter, onClose }: { habit: Habit; side: Side; roundFilter: RoundFilter; onClose: () => void }) {
+function HabitDetail({ habit, side, roundFilter, onBack }: { habit: Habit; side: Side; roundFilter: RoundFilter; onBack: () => void }) {
   const rate = habitRoundRate(habit, roundFilter)
+  const roundCounts = habitRoundTypes.map(roundType => {
+    const count = habit.round_type_counts?.[roundType.id]
+    if (!count) return null
+    return {
+      id: roundType.id,
+      label: roundType.label,
+      value: `${count.k} of ${countLabel(count.n, `${side} ${roundType.label}`)}, ${Math.round(count.percentage)}%`,
+    }
+  }).filter((item): item is NonNullable<typeof item> => item !== null)
   return (
     <section className="detail-drawer" aria-labelledby="detail-heading">
+      <button className="plain-button detail-back" type="button" onClick={onBack}>Back to habits</button>
       <div className="detail-heading">
         <div>
           <p className="detail-kicker">Habit detail</p>
           <h2 id="detail-heading">{displayName(habit.agent)}, {displayName(habit.ability)}</h2>
         </div>
-        <button className="close-button" type="button" aria-label="Close habit details" onClick={onClose}>×</button>
       </div>
       <p className="detail-sentence">{habitSentenceForFilter(habit, side, roundFilter)}</p>
-      <p className="detail-interval">90% Wilson range: {rate.wilson_90[0]}–{rate.wilson_90[1]}%, {formatHabitFrequency(habit, side, roundFilter)}</p>
+      <p className="detail-interval">90% Wilson range: {rate.wilson_90[0].toFixed(1)}–{rate.wilson_90[1].toFixed(1)}%, {formatHabitFrequency(habit, side, roundFilter)}</p>
+      <p className="detail-timing">{formatTiming(habit)}</p>
       <p className="detail-cast-label">Cast by</p>
       <ul className="cast-list">
         {habit.players.map(player => <li key={player.name}><span>{player.name}</span><span>{countLabel(player.casts, 'cast')}</span></li>)}
       </ul>
+      {roundCounts.length > 0 && <>
+        <p className="detail-cast-label">By round type</p>
+        <ul className="cast-list detail-round-counts">
+          {roundCounts.map(item => <li key={item.id}><span>{item.label}</span><span>{item.value}</span></li>)}
+        </ul>
+      </>}
     </section>
   )
 }

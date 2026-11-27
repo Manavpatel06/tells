@@ -63,6 +63,6 @@ export function habitSentenceForFilter(habit: Habit, side: Side, filter: RoundFi
   const rounds = filter === 'all'
     ? countLabel(rate.n, `${side} round`)
     : countLabel(rate.n, `${side} ${roundLabels[filter]}`)
-  const range = `${rate.wilson_90[0]}–${rate.wilson_90[1]}%`
+  const range = `${Math.round(rate.wilson_90[0])}–${Math.round(rate.wilson_90[1])}%`
   return `${displayName(habit.agent)} casts ${displayName(habit.ability)} from the same spot in ${rate.k} of ${rounds} (${Math.round(rate.percentage)}%, 90% range ${range}), usually ${habit.timing.median.toFixed(1)} s after barrier drop.`
 }

@@ -10,11 +10,26 @@ await page.emulateMedia({ reducedMotion: 'reduce' })
 await page.addInitScript(() => {
   const fillText = CanvasRenderingContext2D.prototype.fillText
   window.__drawnPinRanks = new Set()
+  window.__footprintDots = []
   CanvasRenderingContext2D.prototype.fillText = function (...args) {
     if (this.font.includes('11px') && /^\d+$/.test(String(args[0]))) {
       window.__drawnPinRanks.add(Number(args[0]))
     }
     return fillText.apply(this, args)
+  }
+  const arc = CanvasRenderingContext2D.prototype.arc
+  const fill = CanvasRenderingContext2D.prototype.fill
+  const arcRadii = new WeakMap()
+  CanvasRenderingContext2D.prototype.arc = function (...args) {
+    arcRadii.set(this, Number(args[2]))
+    return arc.apply(this, args)
+  }
+  CanvasRenderingContext2D.prototype.fill = function (...args) {
+    const radius = arcRadii.get(this)
+    if (radius > 0 && radius <= 2.2 && window.__footprintDots.length < 5000) {
+      window.__footprintDots.push({ color: String(this.fillStyle), opacity: this.globalAlpha })
+    }
+    return fill.apply(this, args)
   }
 })
 
@@ -73,17 +88,33 @@ try {
   await roundFilters.getByRole('button', { name: 'All rounds', exact: true }).click()
   assert.equal(new URL(page.url()).searchParams.has('rounds'), false)
 
-  await page.locator('.habit-row').first().click()
-  await page.getByRole('heading', { name: 'Omen, Dark Cover' }).waitFor()
-  assert.match(await page.locator('.detail-sentence').innerText(), /of 155 attack rounds/)
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.locator('.habit-row').nth(2).click()
+  const detail = page.locator('.detail-drawer')
+  await detail.waitFor()
+  const detailBounds = await detail.boundingBox()
+  assert.ok(detailBounds && detailBounds.y >= 0 && detailBounds.y + detailBounds.height <= 1080,
+    `Habit detail is outside the viewport: ${JSON.stringify(detailBounds)}`)
+  assert.equal(await page.locator('.habit-row').count(), 0)
+  assert.match(await page.locator('.detail-sentence').innerText(), /90% range \d+–\d+%/)
+  assert.match(await page.locator('.detail-interval').innerText(), /90% Wilson range: \d+\.\d–\d+\.\d%/)
+  assert.match(await page.locator('.detail-timing').innerText(), /^median .* after barrier drop \(middle half /)
+  assert.ok(await page.locator('.detail-round-counts li').count() >= 4)
+  await page.screenshot({ path: '../docs/screenshots/cloud9-habit-detail.png' })
+  await page.getByRole('button', { name: 'Back to habits' }).click()
+  assert.equal(await page.locator('.habit-row').nth(2).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains('habit-row')), true)
+  await page.locator('.habit-row').nth(2).click()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.detail-drawer').count(), 0)
+  assert.equal(await page.locator('.habit-row').nth(2).getAttribute('aria-pressed'), 'true')
 
   const firstHabit = page.locator('.habit-row').first()
   await firstHabit.focus()
   await page.keyboard.press('ArrowDown')
   assert.equal(await page.locator('.habit-row').nth(1).getAttribute('aria-pressed'), 'true')
 
+  await page.setViewportSize({ width: 1440, height: 1000 })
   await page.getByRole('button', { name: 'Defense', exact: true }).click()
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
   assert.equal(new URL(page.url()).searchParams.get('side'), 'defense')
@@ -97,6 +128,16 @@ try {
 
   await page.goto(`${origin}/?team=cloud9&map=lotus&side=defense&view=operator`)
   await page.getByRole('heading', { name: 'Operator profile' }).waitFor()
+  await waitForBoardDraw()
+  const footprintDotStyles = await page.evaluate(() => ({
+    ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim().toLowerCase(),
+    dots: window.__footprintDots,
+  }))
+  assert.ok(footprintDotStyles.dots.length > 0, 'No footprint dots were drawn.')
+  assert.ok(footprintDotStyles.dots.every(dot => dot.color.toLowerCase() === footprintDotStyles.ink),
+    `Footprint dots should use --ink: ${JSON.stringify([...new Set(footprintDotStyles.dots.map(dot => dot.color))])}`)
+  assert.ok(footprintDotStyles.dots.every(dot => dot.opacity >= 0.18 && dot.opacity <= 0.55),
+    'Footprint dot opacity should match intensity.')
   await page.getByRole('button', { name: 'All maps' }).click()
   assert.equal(await page.getByRole('button', { name: 'All maps' }).getAttribute('aria-pressed'), 'true')
   const selectedScopeColors = await page.getByRole('button', { name: 'All maps' }).evaluate(button => ({
@@ -153,7 +194,7 @@ try {
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/')
   assert.deepEqual(pageErrors, [])
-  console.log('Browser checks passed: URL selections, round-type filters, habit detail/Escape, navigation, Operator scopes, 375px layout, and one-page A4/Letter sheets.')
+  console.log('Browser checks passed: URL selections, round-type filters, visible habit detail/Back/Escape, footprint-dot ink, navigation, Operator scopes, 375px layout, and one-page A4/Letter sheets.')
 } finally {
   await browser.close()
 }

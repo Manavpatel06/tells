@@ -82,6 +82,7 @@ export function App() {
   const [missingMap, setMissingMap] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedHabit, setSelectedHabit] = useState<string | null>(null)
+  const [habitDetailOpen, setHabitDetailOpen] = useState(false)
   const [hoveredHabit, setHoveredHabit] = useState<string | null>(null)
   const [teamMenuOpen, setTeamMenuOpen] = useState(false)
   const [teamQuery, setTeamQuery] = useState('')
@@ -128,6 +129,7 @@ export function App() {
       setSelection(readSelection())
       setRoute(window.location.pathname)
       setSelectedHabit(null)
+      setHabitDetailOpen(false)
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
@@ -136,13 +138,14 @@ export function App() {
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      setSelectedHabit(null)
+      if (habitDetailOpen) setHabitDetailOpen(false)
+      else setSelectedHabit(null)
       setHoveredHabit(null)
       setTeamMenuOpen(false)
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
-  }, [])
+  }, [habitDetailOpen])
 
   const team = index?.teams.find(item => item.slug === selection.teamSlug) ?? null
   const mapEntry = team?.maps.find(item => item.slug === selection.mapSlug) ?? null
@@ -156,6 +159,7 @@ export function App() {
     setError(null)
     setMatchup(null)
     setSelectedHabit(null)
+    setHabitDetailOpen(false)
     if (!team.maps.some(item => item.slug === selection.mapSlug)) {
       setMissingMap(true)
       setIsLoading(false)
@@ -183,8 +187,14 @@ export function App() {
   const updateSelection = (next: Selection) => {
     setSelection(next)
     setSelectedHabit(null)
+    setHabitDetailOpen(false)
     setHoveredHabit(null)
     window.history.pushState(null, '', selectionUrl(next, route !== '/sheet'))
+  }
+
+  const openHabitDetail = (id: string) => {
+    setSelectedHabit(id)
+    setHabitDetailOpen(true)
   }
 
   const changeTeam = (nextTeam: TeamIndexEntry) => {
@@ -204,6 +214,7 @@ export function App() {
     window.history.pushState(null, '', `/sheet?${query.toString()}`)
     setRoute('/sheet')
     setSelectedHabit(null)
+    setHabitDetailOpen(false)
   }
 
   const goToBoard = () => {
@@ -386,7 +397,7 @@ export function App() {
             operatorSpots={summary.operator.spots}
             selectedHabit={selectedHabit}
             hoveredHabit={hoveredHabit}
-            onSelectHabit={setSelectedHabit}
+            onSelectHabit={openHabitDetail}
             onHoverHabit={setHoveredHabit}
           />
         </div>
@@ -403,9 +414,12 @@ export function App() {
           view={selection.view}
           roundFilter={selection.rounds}
           selectedHabit={selectedHabit}
+          detailOpen={habitDetailOpen}
           hoveredHabit={hoveredHabit}
           onViewChange={changeView}
           onSelectHabit={setSelectedHabit}
+          onOpenHabit={openHabitDetail}
+          onCloseHabitDetail={() => setHabitDetailOpen(false)}
           onHoverHabit={setHoveredHabit}
         />
       </section>

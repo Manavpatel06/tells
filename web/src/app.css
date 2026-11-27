@@ -174,15 +174,18 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .empty-panel { margin: 16px 0 4px; color: #43515E; font-size: 14px; }
 
 .detail-drawer { border-top: 1px solid var(--rule); padding: 16px 18px; background: #EEF2F4; }
+.detail-back { margin-bottom: 12px; }
 .detail-heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .detail-heading h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .detail-kicker, .detail-cast-label { margin: 0 0 4px; color: #43515E; font-size: 13px; }
 .close-button { flex: 0 0 auto; border: 0; padding: 0 4px; background: transparent; font-size: 23px; line-height: 1; }
 .detail-sentence { margin: 14px 0 8px; max-width: 70ch; }
 .detail-interval { margin: 0; font-size: 13px; color: #43515E; }
+.detail-timing { margin: 8px 0 0; color: #43515E; font-size: 13px; }
 .detail-cast-label { margin-top: 14px; font-weight: 600; }
 .cast-list { list-style: none; margin: 0; padding: 0; }
 .cast-list li { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); padding: 5px 0; font-size: 13px; }
+.detail-round-counts li span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .operator-row { display: flex; gap: 12px; border-bottom: 1px solid var(--rule); padding: 12px 8px; }
 .operator-copy > span { font-size: 13px; font-variant-numeric: tabular-nums; }
 .operator-copy .operator-share { color: #43515E; }

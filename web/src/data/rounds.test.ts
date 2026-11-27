@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getPageState } from './pageState'
-import { formatHabitFrequency, habitsForFilter, sortHabitsForRoundType } from './rounds'
+import { formatHabitFrequency, habitSentenceForFilter, habitsForFilter, sortHabitsForRoundType } from './rounds'
 import type { Habit } from './types'
 
 const habit = (agent: string, rates: Record<string, { k: number; n: number }>): Habit => ({
@@ -55,6 +55,18 @@ describe('round-filtered habits', () => {
   it('shows filtered numerators, denominators, and side/type wording', () => {
     const item = habit('Viper', { pistol: { k: 6, n: 9 } })
     expect(formatHabitFrequency(item, 'attack', 'pistol')).toBe('6 of 9 attack pistols, 67%')
+  })
+
+  it('rounds Wilson bounds to whole percents in the habit sentence', () => {
+    const item = {
+      ...habit('Viper', { pistol: { k: 6, n: 9 } }),
+      rounds: 37,
+      n: 135,
+      percentage: 27.4,
+      wilson_90: [19.9, 31.3] as [number, number],
+    }
+    expect(habitSentenceForFilter(item, 'attack', 'all'))
+      .toBe('Viper casts Poison Cloud from the same spot in 37 of 135 attack rounds (27%, 90% range 20–31%), usually 0.4 s after barrier drop.')
   })
 
   it('uses the dedicated pistol list instead of the all-round list', () => {

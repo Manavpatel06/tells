@@ -92,6 +92,7 @@ export function BoardMap({
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
 
     const sideColor = side === 'attack' ? '#B23A2E' : '#1E6A86'
+    const inkColor = getComputedStyle(canvas).getPropertyValue('--ink').trim()
     const projectedPins = view === 'utility'
       ? layoutPins(pins, point => worldToCanvas(point, bounds, size))
       : []
@@ -117,8 +118,10 @@ export function BoardMap({
           }, bounds, size)
           context.beginPath()
           context.arc(point.x, point.y, dot.radius, 0, Math.PI * 2)
-          context.fillStyle = `rgba(28, 39, 51, ${dot.opacity})`
+          context.fillStyle = inkColor
+          context.globalAlpha = dot.opacity
           context.fill()
+          context.globalAlpha = 1
         }
       }
 
