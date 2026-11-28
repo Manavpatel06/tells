@@ -13,6 +13,7 @@ interface BoardMapProps {
   operatorSpots: OperatorSpot[]
   selectedHabit: string | null
   hoveredHabit: string | null
+  pinLimit?: number
   onSelectHabit: (id: string) => void
   onHoverHabit: (id: string | null) => void
 }
@@ -56,6 +57,7 @@ export function BoardMap({
   operatorSpots,
   selectedHabit,
   hoveredHabit,
+  pinLimit = 10,
   onSelectHabit,
   onHoverHabit,
 }: BoardMapProps) {
@@ -67,8 +69,8 @@ export function BoardMap({
   const pins = useMemo<HabitPin[]>(
     () => habits
       .map((habit, index) => ({ id: habitId(habit, index), x: habit.x, y: habit.y, rank: index + 1, habit }))
-      .filter(pin => pin.rank <= 10 || pin.id === selectedHabit || pin.id === hoveredHabit),
-    [habits, hoveredHabit, selectedHabit],
+      .filter(pin => pin.rank <= pinLimit || pin.id === selectedHabit || pin.id === hoveredHabit),
+    [habits, hoveredHabit, pinLimit, selectedHabit],
   )
 
   useEffect(() => {
@@ -232,7 +234,7 @@ export function BoardMap({
       </div>
       <figcaption className="map-caption">
         <span>Player footprint</span>
-        {view === 'utility' && <span>Top {Math.min(10, habits.length)} of {countLabel(habits.length, 'utility habit')}</span>}
+        {view === 'utility' && <span>Top {Math.min(pinLimit, habits.length)} of {countLabel(habits.length, 'utility habit')}</span>}
         {view === 'operator' && <span>{operatorSpots.length ? 'Op spots are shown for this map only' : 'No Op spots on this map'}</span>}
       </figcaption>
     </figure>

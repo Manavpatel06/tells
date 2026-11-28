@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BoardRail } from './components/BoardRail'
+import { TeamPicker } from './components/TeamPicker'
 import { loadIndex, loadMap, loadTeamAll, loadTeamMap } from './data/loader'
 import type { DataIndex, MatchupData, RoundFilter, Side, TeamIndexEntry, View } from './data/types'
 import { countLabel, displayName, sortHabits } from './data/format'
+import { serializeCompareSelection } from './data/compareState'
 import { getPageState } from './data/pageState'
 import { habitsForFilter } from './data/rounds'
 import { BoardMap } from './map/BoardMap'
+import { ComparePage } from './ComparePage'
 
 interface Selection {
   teamSlug: string
@@ -74,6 +77,11 @@ function highestGameMap(team: TeamIndexEntry): string {
 }
 
 export function App() {
+  if (window.location.pathname === '/compare') return <ComparePage />
+  return <BoardPage />
+}
+
+function BoardPage() {
   const [index, setIndex] = useState<DataIndex | null>(null)
   const [selection, setSelection] = useState(readSelection)
   const [resolved, setResolved] = useState(false)
@@ -84,8 +92,6 @@ export function App() {
   const [selectedHabit, setSelectedHabit] = useState<string | null>(null)
   const [habitDetailOpen, setHabitDetailOpen] = useState(false)
   const [hoveredHabit, setHoveredHabit] = useState<string | null>(null)
-  const [teamMenuOpen, setTeamMenuOpen] = useState(false)
-  const [teamQuery, setTeamQuery] = useState('')
   const [route, setRoute] = useState(window.location.pathname)
 
   useEffect(() => {
@@ -141,7 +147,6 @@ export function App() {
       if (habitDetailOpen) setHabitDetailOpen(false)
       else setSelectedHabit(null)
       setHoveredHabit(null)
-      setTeamMenuOpen(false)
     }
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
@@ -198,10 +203,15 @@ export function App() {
   }
 
   const changeTeam = (nextTeam: TeamIndexEntry) => {
+    if (team && team.slug !== nextTeam.slug) {
+      try {
+        window.localStorage.setItem('tells:last-team', team.slug)
+      } catch {
+        // The link falls back to the alphabetically first other team when storage is unavailable.
+      }
+    }
     const next = { ...selection, teamSlug: nextTeam.slug, mapSlug: highestGameMap(nextTeam) }
     updateSelection(next)
-    setTeamMenuOpen(false)
-    setTeamQuery('')
   }
 
   const changeSide = (side: Side) => updateSelection({ ...selection, side })
@@ -230,6 +240,20 @@ export function App() {
   }
 
   const currentMapName = mapDisplayName(index, selection.mapSlug)
+  const compareOpponent = (() => {
+    try {
+      const lastTeam = index?.teams.find(item => item.slug === window.localStorage.getItem('tells:last-team'))
+      if (lastTeam && lastTeam.slug !== selection.teamSlug) return lastTeam
+    } catch {
+      // Fall through to the stable alphabetical choice.
+    }
+    return [...(index?.teams ?? [])]
+      .filter(item => item.slug !== selection.teamSlug)
+      .sort((left, right) => left.name.localeCompare(right.name))[0]
+  })()
+  const compareHref = compareOpponent
+    ? serializeCompareSelection({ teamA: selection.teamSlug, teamB: compareOpponent.slug, mapSlug: selection.mapSlug, side: selection.side })
+    : '/compare'
   const pageState = getPageState({
     indexLoaded: Boolean(index),
     selectionResolved: resolved,
@@ -256,48 +280,7 @@ export function App() {
       ) : (
         <>
       <div className="title-block">
-        <div className="team-picker-wrap">
-          <button
-            className="team-title"
-            type="button"
-            aria-expanded={teamMenuOpen}
-            aria-haspopup="listbox"
-            onClick={() => setTeamMenuOpen(open => !open)}
-          >
-            {team?.name ?? 'Tells'} <span className="picker-chevron" aria-hidden="true" />
-          </button>
-          {teamMenuOpen && index && (
-            <div className="team-picker">
-              <label className="visually-hidden" htmlFor="team-search">Search teams</label>
-              <input
-                id="team-search"
-                type="search"
-                placeholder="Search teams"
-                value={teamQuery}
-                onChange={event => setTeamQuery(event.target.value)}
-                autoFocus
-              />
-              <div className="team-options" role="listbox" aria-label="Teams">
-                {index.teams
-                  .filter(item => item.name.toLocaleLowerCase().includes(teamQuery.toLocaleLowerCase()))
-                  .map(item => (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      role="option"
-                      aria-selected={item.slug === team?.slug}
-                      onClick={() => changeTeam(item)}
-                    >
-                      <span>{item.name}</span><span>{countLabel(item.maps.length, 'map')}</span>
-                    </button>
-                  ))}
-                {!index.teams.some(item => item.name.toLocaleLowerCase().includes(teamQuery.toLocaleLowerCase())) && (
-                  <p className="empty-panel">No teams found.</p>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
+        {team && index && <TeamPicker id="team-search" team={team} teams={index.teams} onChange={changeTeam} />}
         <p className="match-meta">
           {mapEntry ? `${countLabel(mapEntry.games, 'game')} on ${displayName(mapEntry.name)}` : `No games on ${currentMapName}`}<span>{dateLabel(index)}</span>
         </p>
@@ -321,7 +304,10 @@ export function App() {
         {route === '/sheet' ? (
           <button className="print-button" type="button" onClick={() => window.print()}>Print</button>
         ) : (
-          <button className="print-button" type="button" onClick={goToSheet}>Print sheet</button>
+          <>
+            <a className="plain-button compare-link" href={compareHref}>Compare</a>
+            <button className="print-button" type="button" onClick={goToSheet}>Print sheet</button>
+          </>
         )}
       </div>
         </>

@@ -18,7 +18,7 @@
 9. **Step 09 — Printable one-page sheet (done).** Present top habits, Op players, and site splits for the selected matchup; acceptance: browser print output fits one readable page.
 
 ## Polish
-10. **Step 10 — Coverage, accessibility, and release checks.** Validate target event coverage, responsive layout, and data licensing; acceptance: project tests pass, no raw data is tracked, and all user-facing claims show sample sizes.
+10. **Step 10 — Team comparison (done).** Compare two teams on one map with opposite-side summaries, shared-map selection, all-map Operator profiles, attack site splits, responsive layout and a landscape print view; acceptance: URL state, side pairing, shared maps and matchup copy have unit tests, and browser checks render and swap both columns.
 
 ## Review fixes
 11. **Step 04 — Review fixes.** Split utility habits on timing gaps after spatial clustering, generate all-map Operator profiles and cache current supplement joins; acceptance: synthetic timing, profile and cache tests pass, and no-change rebuilds complete under two minutes.

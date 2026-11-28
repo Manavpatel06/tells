@@ -230,11 +230,54 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .sheet-players li span:last-child { grid-column: 2; }
 .sheet-side > p { margin: 3px 0; font-size: 12px; }
 
+.compare-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding-bottom: 12px; }
+.compare-team-pickers { display: flex; flex: 1 1 auto; gap: 20px; min-width: 0; }
+.compare-picker { min-width: 0; }
+.compare-picker > span { display: block; margin-bottom: 3px; color: #43515E; font-size: 13px; }
+.compare-picker .team-title { font-size: 32px; }
+.compare-picker .team-picker-wrap { width: auto; }
+.compare-picker .team-title { white-space: nowrap; }
+.compare-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.compare-controls .map-control select { min-width: 130px; }
+.compare-controls .compare-back { white-space: nowrap; }
+.compare-matchup { margin: 0; font-size: 15px; font-weight: 600; }
+.compare-map-note { margin: 4px 0 16px; color: #43515E; font-size: 13px; }
+.compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.compare-column { min-width: 0; border: 1px solid var(--rule); background: var(--paper); }
+.compare-column-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); padding: 10px 14px; }
+.compare-column-header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.compare-column-header > span { color: var(--side-ink); font-size: 14px; font-weight: 600; }
+.compare-column .map-figure { padding: 12px 12px 0; }
+.compare-column .compare-section { border-top: 1px solid var(--rule); padding: 12px 14px; }
+.compare-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.compare-section-heading h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.compare-section-heading > span { color: #43515E; font-size: 12px; text-align: right; }
+.compare-habits { list-style: none; margin: 6px 0 0; padding: 0; }
+.compare-habit-row { display: flex; gap: 8px; border-bottom: 1px solid var(--rule); padding: 7px 4px; }
+.compare-habit-row:last-child { border-bottom: 0; }
+.compare-habit-row .rank-number { flex-basis: 20px; }
+.compare-habit-copy { display: grid; min-width: 0; gap: 2px; }
+.compare-habit-copy .frequency-line, .compare-habit-copy .timing-line { font-size: 12px; }
+.compare-empty { margin: 12px; border: 1px solid var(--rule); padding: 12px; background: var(--paper); color: #43515E; font-size: 14px; }
+.compare-column > .compare-section { margin: 0; }
+.compare-sites .round-type { padding-top: 10px; }
+.compare-sites .round-type + .round-type { margin-top: 8px; }
+.compare-sites .round-type-heading { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+.compare-sites .round-type-heading h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.compare-sites .round-type-heading span { font-size: 12px; text-align: right; }
+.compare-sites .site-list { margin-top: 4px; }
+.compare-sites .site-row { padding: 5px 0; font-size: 12px; }
+.compare-sites .site-row .sample-flag { font-size: 11px; }
+.compare-back { white-space: nowrap; }
+
 @media (max-width: 900px) {
   .app-shell { padding: 24px 24px 18px; }
   .page-header { align-items: flex-start; }
   .board-layout { grid-template-columns: minmax(0, 1fr); }
   .rail { max-height: none; }
+  .compare-header { align-items: flex-start; flex-direction: column; }
+  .compare-controls { justify-content: flex-start; }
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 600px) {
@@ -254,6 +297,14 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .detail-drawer { padding: 14px 12px; }
   .sheet-sides { grid-template-columns: 1fr; }
   .sheet-map .map-frame { width: min(90mm, 100%); }
+  .compare-team-pickers { width: 100%; gap: 12px; }
+  .compare-picker { flex: 1 1 0; }
+  .compare-picker .team-title { font-size: 26px; }
+  .compare-controls { width: 100%; }
+  .compare-controls .map-control { flex: 1 1 100%; }
+  .compare-controls .map-control select { width: 100%; }
+  .compare-controls .side-control { flex: 1; }
+  .compare-controls .swap-button, .compare-controls .print-button, .compare-controls .compare-back { flex: 1; }
 }
 
 @media print {
@@ -275,4 +326,33 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .sheet-table th, .sheet-table td { padding: 0.3mm 0.7mm; line-height: 1.05; }
   .sheet-players, .sheet-side > p { font-size: 6.5pt; }
   .sheet-table, .sheet-players { break-inside: avoid; }
+  .compare-back, .compare-controls, .compare-map-note, .compare-page > .page-footer { display: none !important; }
+  .compare-header { display: block; padding: 0 0 2mm; }
+  .compare-team-pickers { display: flex; gap: 8mm; }
+  .compare-picker > span { margin: 0; font-size: 7pt; }
+  .compare-picker .team-title { font-size: 14pt; }
+  .compare-picker .picker-chevron { display: none; }
+  .compare-matchup { margin-bottom: 2mm; font-size: 8pt; }
+  .compare-grid { grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .compare-column { break-inside: auto; line-height: 1.1; }
+  .compare-column-header { padding: 1mm 2mm; }
+  .compare-column-header h2 { font-size: 9pt; }
+  .compare-column .map-figure { float: left; width: 40%; margin: 0 2mm 1mm 0; padding: 1mm 0 0; }
+  .compare-column .map-frame { width: 100%; max-width: none; height: auto; aspect-ratio: 1; }
+  .compare-column .map-caption { padding-top: 1mm; font-size: 5pt; }
+  .compare-column .compare-section { margin: 0 0 0 42%; padding: 1mm; }
+  .compare-section-heading h3 { font-size: 8pt; }
+  .compare-section-heading > span, .compare-habit-copy .frequency-line, .compare-habit-copy .timing-line { font-size: 6pt; }
+  .compare-habit-row { padding: 0.6mm 0; gap: 1mm; }
+  .compare-habit-row .rank-number { flex-basis: 4mm; font-size: 6pt; }
+  .compare-habit-copy { gap: 0; }
+  .compare-habit-copy .habit-title { font-size: 7pt; }
+  .compare-column .operator-row { padding: 0.6mm 0; gap: 1mm; }
+  .compare-column .operator-copy > span { font-size: 6pt; }
+  .compare-column .compare-sites { clear: both; margin-left: 0; }
+  .compare-sites .round-type { padding-top: 1mm; }
+  .compare-sites .round-type + .round-type { margin-top: 1mm; }
+  .compare-sites .round-type-heading h4, .compare-sites .round-type-heading span, .compare-sites .site-row { font-size: 6pt; }
+  .compare-sites .site-row { padding: 0.5mm 0; }
+  .compare-empty { margin: 2mm; padding: 2mm; font-size: 7pt; }
 }

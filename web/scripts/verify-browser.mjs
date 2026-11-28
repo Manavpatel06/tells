@@ -59,6 +59,10 @@ try {
   })
   assert.equal(new URL(page.url()).searchParams.get('team'), 'cloud9')
   assert.equal(new URL(page.url()).searchParams.get('map'), defaultSelection)
+  assert.match(await page.getByRole('link', { name: 'Compare' }).getAttribute('href'), /^\/compare\?a=cloud9&b=[^&]+&map=[^&]+&side=attack$/)
+  await page.getByRole('button', { name: 'Cloud9' }).click()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('button', { name: 'Cloud9' }).getAttribute('aria-expanded'), 'false')
 
   await page.goto(`${origin}/?team=cloud9&map=lotus&side=attack&view=utility`)
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
@@ -193,8 +197,65 @@ try {
   await page.getByRole('button', { name: 'Back to board' }).click()
   await page.getByRole('heading', { name: 'Utility habits' }).waitFor()
   assert.equal(new URL(page.url()).pathname, '/')
+
+  await page.evaluate(() => { window.__drawnPinRanks = new Set() })
+  await page.goto(`${origin}/compare?a=cloud9&b=sentinels&map=lotus&side=attack`)
+  await page.locator('.compare-column-header').first().waitFor()
+  await page.locator('.compare-grid canvas').nth(1).waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('a'), 'cloud9')
+  assert.equal(new URL(page.url()).searchParams.get('b'), 'sentinels')
+  assert.equal(new URL(page.url()).searchParams.get('map'), 'lotus')
+  assert.equal(await page.locator('.compare-column').count(), 2)
+  assert.equal(await page.locator('.compare-grid canvas[role="img"]').count(), 2)
+  assert.ok(await page.locator('.compare-column').nth(0).locator('.compare-habit-row').count() >= 5)
+  assert.ok(await page.locator('.compare-column').nth(1).locator('.compare-habit-row').count() >= 5)
+  assert.match(await page.locator('.compare-matchup').innerText(), /Cloud9 attack vs Sentinels defense on Lotus: \d+ and \d+ games in this data\./)
+  await waitForBoardDraw()
+  await Promise.all(await page.locator('.compare-grid canvas').evaluateAll(canvases => canvases.map(canvas => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  }))))
+  assert.deepEqual(
+    await page.evaluate(() => [...window.__drawnPinRanks].sort((left, right) => left - right)),
+    [1, 2, 3, 4, 5],
+  )
+  assert.equal(await page.locator('.compare-column').nth(0).locator('.compare-sites').count(), 1)
+  assert.equal(await page.locator('.compare-column').nth(1).locator('.compare-sites').count(), 0)
+  await page.getByRole('button', { name: 'Swap sides' }).click()
+  assert.equal(new URL(page.url()).searchParams.get('side'), 'defense')
+  assert.equal(await page.locator('.compare-column').nth(0).locator('.compare-column-header').innerText(), 'Team A: Cloud9\nDefense')
+  assert.equal(await page.locator('.compare-column').nth(1).locator('.compare-column-header').innerText(), 'Team B: Sentinels\nAttack')
+  await page.getByRole('button', { name: 'Swap sides' }).click()
+  assert.equal(new URL(page.url()).searchParams.get('side'), 'attack')
+  await page.screenshot({ path: '../docs/screenshots/compare-cloud9-sentinels-lotus.png', fullPage: true })
+  await page.emulateMedia({ media: 'print' })
+  await page.locator('.compare-grid').evaluate(grid => grid.getBoundingClientRect().height)
+  const comparePdf = await page.pdf({ format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true })
+  assert.equal(Buffer.from(comparePdf).toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0, 1, 'Expected one landscape compare page.')
+  await page.emulateMedia({ media: 'screen' })
+  await page.setViewportSize({ width: 375, height: 812 })
+  const mobileColumns = await page.locator('.compare-column').evaluateAll(columns => columns.map(column => column.getBoundingClientRect().top))
+  assert.equal(mobileColumns.length, 2)
+  assert.ok(mobileColumns[1] > mobileColumns[0], 'Expected compare columns to stack at mobile width.')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 375, 'Compare page should not overflow horizontally on mobile.')
+  const oneSidedMap = await page.evaluate(async () => {
+    const data = await fetch('/data/index.json').then(response => response.json())
+    for (const teamA of data.teams) {
+      for (const teamB of data.teams) {
+        if (teamA.slug === teamB.slug) continue
+        const map = teamA.maps.find(candidate => !teamB.maps.some(other => other.slug === candidate.slug))
+        if (map) return { teamA: teamA.slug, teamB: teamB.slug, map: map.slug, missingTeamName: teamB.name }
+      }
+    }
+    return null
+  })
+  if (oneSidedMap) {
+    await page.goto(`${origin}/compare?a=${oneSidedMap.teamA}&b=${oneSidedMap.teamB}&map=${oneSidedMap.map}&side=attack`)
+    const emptyState = page.locator('.compare-empty').first()
+    await emptyState.waitFor()
+    assert.match(await emptyState.innerText(), new RegExp(`No games on .* for ${oneSidedMap.missingTeamName} in this data\\. Pick another map\\.`))
+  }
   assert.deepEqual(pageErrors, [])
-  console.log('Browser checks passed: URL selections, round-type filters, visible habit detail/Back/Escape, footprint-dot ink, navigation, Operator scopes, 375px layout, and one-page A4/Letter sheets.')
+  console.log('Browser checks passed: board and compare URL state, habits, side swaps, five map pins, round-type filters, visible habit detail, footprint-dot ink, Operator scopes, responsive layouts, and one-page landscape sheets.')
 } finally {
   await browser.close()
 }
