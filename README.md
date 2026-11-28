@@ -1,6 +1,6 @@
 # Tells
 
-Live: https://tells-eight.vercel.app
+Live: https://tells-eight.vercel.app · Demo video: https://youtu.be/R-x_2PI345E
 
 Tells is a VALORANT scouting board for coaches and analysts preparing for an opponent: it puts early utility habits, Operator profiles and attack site hits on a map, with counts so staff can judge how much evidence supports each pattern.
 
