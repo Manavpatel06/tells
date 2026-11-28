@@ -207,7 +207,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .loading-state, .state-panel { margin: 28px 0; padding: 22px; background: var(--paper); border: 1px solid var(--rule); }
 .state-panel p { margin: 0; }
 .state-panel .plain-button { margin-top: 14px; }
-.plain-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.plain-button { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
 .sheet-toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }

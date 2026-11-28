@@ -27,6 +27,7 @@ I made the product calls (which track, what a coach needs, what ships) and owned
 | 07 / 07b | Loadouts read at barrier drop | The fix attached every round end to a game that did not exist (24 mismatches); caught by the score check before the data was overwritten |
 | 08 | All-maps Operator covers every game | Raw feeds count 49 Op kills for OXY; the app showed 30 |
 | 09 | Habit detail in the rail | Recording the demo showed the detail opening 5,000 px below the screen |
+| 10 / 10b | Compare two teams on one map, side by side, with swap and print | Screenshot review: empty round-type blocks, stray separators, inconsistent site-name casing |
 
 ## Guardrails that mattered
 

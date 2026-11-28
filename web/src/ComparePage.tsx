@@ -316,7 +316,7 @@ function CompareColumn({
         </section>
       )}
       <section className="compare-section" aria-label={`${team.name} Operator profile across all maps`}>
-        <div className="compare-section-heading"><h3>Operator</h3><span>All maps · {countLabel(operator.kills, 'Op kill')}</span></div>
+        <div className="compare-section-heading"><h3>Operator</h3><span>All maps, {countLabel(operator.kills, 'Op kill')}</span></div>
         {players.length ? (
           <ol className="operator-list">
             {players.map((player, index) => (
@@ -339,7 +339,7 @@ function CompareColumn({
 
 function SiteSummary({ siteHits, teamName }: { siteHits: SideSummary['site_hits']; teamName: string }) {
   const roundOrder = ['pistol', 'eco', 'half', 'full', 'unknown']
-  const sorted = [...siteHits].sort((left, right) => {
+  const sorted = [...siteHits].filter(category => category.rounds > 0).sort((left, right) => {
     const leftIndex = roundOrder.indexOf(left.round_type)
     const rightIndex = roundOrder.indexOf(right.round_type)
     return (leftIndex < 0 ? roundOrder.length : leftIndex) - (rightIndex < 0 ? roundOrder.length : rightIndex)
@@ -352,13 +352,13 @@ function SiteSummary({ siteHits, teamName }: { siteHits: SideSummary['site_hits'
         <section className="round-type" key={category.round_type}>
           <div className="round-type-heading">
             <h4>{category.round_type === 'half' ? 'Half buy' : category.round_type === 'unknown' ? 'Other' : `${category.round_type.charAt(0).toUpperCase()}${category.round_type.slice(1)}`}</h4>
-            <span>{countLabel(category.rounds, 'round')} · {countLabel(category.planted, 'plant')}</span>
+            <span>{countLabel(category.rounds, 'round')}, {countLabel(category.planted, 'plant')}</span>
           </div>
           {category.sites.length ? (
             <ul className="site-list">
               {category.sites.map(site => (
                 <li className="site-row" key={site.site}>
-                  <span>{displayName(site.site)}</span>
+                  <span>{site.site}</span>
                   <span>{site.count} of {countLabel(site.n, 'attack round')}, {Math.round(site.percentage)}%</span>
                   {site.thin_sample && <span className="sample-flag">Thin sample, n={site.n}</span>}
                 </li>

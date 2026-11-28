@@ -220,6 +220,18 @@ try {
   )
   assert.equal(await page.locator('.compare-column').nth(0).locator('.compare-sites').count(), 1)
   assert.equal(await page.locator('.compare-column').nth(1).locator('.compare-sites').count(), 0)
+  assert.ok((await page.locator('.compare-sites .round-type-heading > span').allInnerTexts()).every(text => !/^0 rounds?,/.test(text)))
+  assert.ok((await page.locator('.compare-sites .site-row > span:first-child').allInnerTexts()).every(site => site === site.toLocaleLowerCase()))
+  assert.doesNotMatch(await page.locator('.compare-page').innerText(), / · /)
+  const backButtonStyle = await page.getByRole('link', { name: 'Back to board' }).evaluate(link => ({
+    borderColor: getComputedStyle(link).borderTopColor,
+    color: getComputedStyle(link).color,
+  }))
+  const headerButtonStyle = await page.locator('.swap-button').evaluate(button => ({
+    borderColor: getComputedStyle(button).borderTopColor,
+    color: getComputedStyle(button).color,
+  }))
+  assert.deepEqual(backButtonStyle, headerButtonStyle)
   await page.getByRole('button', { name: 'Swap sides' }).click()
   assert.equal(new URL(page.url()).searchParams.get('side'), 'defense')
   assert.equal(await page.locator('.compare-column').nth(0).locator('.compare-column-header').innerText(), 'Team A: Cloud9\nDefense')
